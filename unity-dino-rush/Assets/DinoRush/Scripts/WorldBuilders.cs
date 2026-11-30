@@ -85,6 +85,8 @@ namespace DinoRush
         public bool lowQuality;
         [Tooltip("Optional: your own tree prefab replaces the procedural conifers")]
         public GameObject treePrefab;
+        [Tooltip("Downloaded plant/rock models (menu DinoRush > 4). Empty = Resources/DinoRushForest")]
+        public ForestSet forestSet;
 
         // places animals need open ground: registered by the encounter director (x, z, radius)
         public static readonly List<Vector3> ClearZones = new List<Vector3>();
@@ -150,20 +152,55 @@ namespace DinoRush
             var palmTrunk = Merge((PrimitiveType.Cylinder, new Vector3(0, 3.5f, 0), new Vector3(0.5f, 3.5f, 0.5f)));
             var fern = Merge((PrimitiveType.Sphere, new Vector3(0, 0.3f, 0), new Vector3(1.6f, 0.4f, 1.6f)));
 
-            var conifers = Scatter(T, hi ? 1100 : 450, 9, true);
-            var aracs = Scatter(T, hi ? 380 : 160, 9, true);
-            var bushes = Scatter(T, hi ? 1500 : 630, 5, false);
-            var palms = Scatter(T, hi ? 700 : 300, 6, false);
-            var ferns = Scatter(T, hi ? 2600 : 1100, 3.2f, false, 26);
-            if (treePrefab)
+            var set = forestSet ? forestSet : Resources.Load<ForestSet>("DinoRushForest");
+            float dens = set ? Mathf.Clamp(set.density, 0.2f, 2f) : 1f;
+            float size = set ? Mathf.Max(0.1f, set.sizeScale) : 1f;
+            int N(int n) => Mathf.RoundToInt(n * dens);
+            List<GameObject> L(List<GameObject> l) { var r = new List<GameObject>(); if (l != null) foreach (var g in l) if (g) r.Add(g); return r; }
+            var bigM = set ? L(set.bigTrees) : new List<GameObject>();
+            if (treePrefab) bigM.Add(treePrefab);
+            var palmMods = set ? L(set.palms) : new List<GameObject>();
+            var bushMods = set ? L(set.bushes) : new List<GameObject>();
+            var plantMods = set ? L(set.groundPlants) : new List<GameObject>();
+            var rockMods = set ? L(set.rocks) : new List<GameObject>();
+            PrefabForest pf = null;
+            PrefabForest PF()
             {
-                foreach (var m in conifers) { var g = Instantiate(treePrefab, transform); g.transform.SetPositionAndRotation(m.GetColumn(3), m.rotation); g.transform.localScale = m.lossyScale; }
+                if (!pf) { pf = gameObject.AddComponent<PrefabForest>(); pf.cam = ride.cam; pf.wind = set ? set.wind : 1f; }
+                return pf;
             }
-            else { AddBatch(trunk, trunkM, conifers, hi); AddBatch(crowns, needleM, conifers, hi); }
-            AddBatch(tallTrunk, trunkM, aracs, hi); AddBatch(araucariaTop, leafM, aracs, hi);
-            AddBatch(bush, leafM, bushes, false);
-            AddBatch(palmTrunk, trunkM, palms, false); AddBatch(palmTop, palmM, palms, false);
-            AddBatch(fern, palmM, ferns, false);
+            System.Func<Vector3, float> trackDist = p => T.DistanceXZ(p, 2);
+
+            var conifers = Scatter(T, N(hi ? 1100 : 450), 9, true);
+            var aracs = Scatter(T, N(hi ? 380 : 160), 9, true);
+            var bushes = Scatter(T, N(hi ? 1500 : 630), 5, false);
+            var palms = Scatter(T, N(hi ? 700 : 300), 6, false);
+            var ferns = Scatter(T, N(hi ? 2600 : 1100), 3.2f, false, 26);
+
+            if (bigM.Count > 0)
+            {
+                var spots = new List<Matrix4x4>(conifers); spots.AddRange(aracs);
+                PF().Plant(bigM, spots, 17f * size, 650, 0.9f, true, true, trackDist);
+            }
+            else
+            {
+                AddBatch(trunk, trunkM, conifers, hi); AddBatch(crowns, needleM, conifers, hi);
+                AddBatch(tallTrunk, trunkM, aracs, hi); AddBatch(araucariaTop, leafM, aracs, hi);
+            }
+            if (palmMods.Count > 0) PF().Plant(palmMods, palms, 9f * size, 450, 2f, true, true, trackDist);
+            else { AddBatch(palmTrunk, trunkM, palms, false); AddBatch(palmTop, palmM, palms, false); }
+            if (bushMods.Count > 0) PF().Plant(bushMods, bushes, 2.2f * size, 240, 2.5f, true, true, trackDist);
+            else AddBatch(bush, leafM, bushes, false);
+            if (plantMods.Count > 0)
+            {
+                // real grass looks thin, so plant more of it close to the rails
+                var grass = Scatter(T, N(hi ? 5000 : 2000), 2.6f, false, 30);
+                grass.AddRange(ferns);
+                PF().Plant(plantMods, grass, 0.8f * size, 95, 5f, false, true, trackDist);
+            }
+            else AddBatch(fern, palmM, ferns, false);
+            if (rockMods.Count > 0) PF().Plant(rockMods, Scatter(T, N(hi ? 320 : 140), 6, false), 1.6f * size, 350, 0, true, false, trackDist);
+            if (pf) Debug.Log($"DinoRush 숲: 모델 {pf.Count}개를 심었어요.");
         }
 
         List<Matrix4x4> Scatter(TrackData T, int n, float clear, bool forest, float maxFromTrack = 90)

@@ -143,6 +143,7 @@ namespace DinoRush.EditorTools
             cart.transform.position = new Vector3(-40, 6, 0);
             cart2.transform.position = new Vector3(-42.75f, 6, 0);
 
+            try { DinoCinematic.Apply(); } catch (Exception e) { Debug.LogWarning("DinoRush: 영화 같은 화면 설정을 건너뛰었어요: " + e.Message); }
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = mgr;

@@ -327,7 +327,7 @@ namespace DinoRush.EditorTools
             anim.runtimeAnimatorController = ctrl;
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-            int fixedMats = fixMaterials ? FixMaterials(inst, path, species) : 0;
+            int fixedMats = fixMaterials ? FixMaterials(inst, path, OutDir + species + "_Materials") : 0;
 
             string prefabPath = OutDir + species + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(inst, prefabPath);
@@ -363,7 +363,7 @@ namespace DinoRush.EditorTools
 
         // Materials that came in blank (no texture) or with a non-URP shader get a URP Lit
         // copy using the textures found next to the model (Sketchfab zips put them in /textures).
-        static int FixMaterials(GameObject inst, string modelPath, string species)
+        internal static int FixMaterials(GameObject inst, string modelPath, string matDir)
         {
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             if (!lit) return 0;
@@ -398,7 +398,6 @@ namespace DinoRush.EditorTools
                 return (list.Count == 1 || matCount == 1) ? list[0] : null;
             }
 
-            string matDir = OutDir + species + "_Materials";
             Directory.CreateDirectory(matDir);
             var made = new Dictionary<Material, Material>();
             foreach (var r in rends)
