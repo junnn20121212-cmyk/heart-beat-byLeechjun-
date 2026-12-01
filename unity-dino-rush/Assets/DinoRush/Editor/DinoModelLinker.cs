@@ -262,6 +262,8 @@ namespace DinoRush.EditorTools
             ctrl.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Spit", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Eat", AnimatorControllerParameterType.Bool);
+            // no idle clip: DinoActor slows the walk cycle down to a stop instead of walking on the spot
+            if (!idle && (walk || run)) ctrl.AddParameter("WalkOnly", AnimatorControllerParameterType.Bool);
             var sm = ctrl.layers[0].stateMachine;
 
             AnimatorState move = null;

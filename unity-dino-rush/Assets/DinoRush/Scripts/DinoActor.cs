@@ -27,6 +27,9 @@ namespace DinoRush
         public bool frozen;          // carcasses: keep the pose given by the director
 
         Animator anim;
+        Transform jawBone, neckBone;
+        float roarT = -1f, biteT = -1f;   // procedural roar / bite for models without those animations
+        int hasRoarState = -1, hasAttackState = -1;
         readonly HashSet<string> paramNames = new HashSet<string>();
         Transform model;
         float bob, modelBaseY;
@@ -59,6 +62,8 @@ namespace DinoRush
             if (a.anim && a.anim.runtimeAnimatorController)
                 foreach (var p in a.anim.parameters) a.paramNames.Add(p.name);
             if (!a.headBone) a.headBone = FindBone(m.transform, new[] { "head", "Head", "HEAD", "skull", "Skull" });
+            a.jawBone = FindBone(m.transform, new[] { "jaw", "Jaw", "JAW", "mandible", "Mandible", "Mouth" });
+            a.neckBone = FindBone(m.transform, new[] { "neck", "Neck", "NECK" });
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             if (swim) a.SetBool("Swim", true);
             return a;
@@ -114,7 +119,25 @@ namespace DinoRush
 
         public void Place(Vector3 p, float h) { pos = p; heading = h; }
 
-        public void Trigger(string name) { if (anim && paramNames.Contains(name)) anim.SetTrigger(name); }
+        public void Trigger(string name)
+        {
+            if (anim && paramNames.Contains(name)) anim.SetTrigger(name);
+            // models with only a walk cycle still roar and snap: head up + jaw open, done by code
+            if (name == "Roar" && !HasState(ref hasRoarState, "Roar")) roarT = 0f;
+            if ((name == "Attack" || name == "Spit") && !HasState(ref hasAttackState, "Attack")) biteT = 0f;
+        }
+
+        bool HasState(ref int cache, string state)
+        {
+            if (cache < 0) cache = anim && anim.runtimeAnimatorController && anim.HasState(0, Animator.StringToHash(state)) ? 1 : 0;
+            return cache == 1;
+        }
+
+        static float Env(float t, float up, float hold, float down)
+        {
+            float e = t < up ? t / up : t < up + hold ? 1f : 1f - (t - up - hold) / down;
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(e));
+        }
         public void SetBool(string name, bool on) { if (anim && paramNames.Contains(name)) anim.SetBool(name, on); }
         public void SetEat(bool on) => SetBool("Eat", on);
         public void SetTailSwing(bool on) => SetBool("TailSwing", on);
@@ -137,8 +160,17 @@ namespace DinoRush
         void LateUpdate()
         {
             if (frozen) return;
-            transform.SetPositionAndRotation(pos, Quaternion.Euler(bodyPitch * Mathf.Rad2Deg, (heading + extraYaw) * Mathf.Rad2Deg, bodyRoll * Mathf.Rad2Deg));
-            if (anim && paramNames.Contains("Speed")) anim.SetFloat("Speed", speed / Mathf.Max(0.1f, scale));
+            float roarE = 0f, biteE = 0f;
+            if (roarT >= 0f) { roarT += Time.deltaTime; roarE = Env(roarT, 0.35f, 1.4f, 0.5f); if (roarT > 2.25f) roarT = -1f; }
+            if (biteT >= 0f) { biteT += Time.deltaTime; biteE = Env(biteT, 0.12f, 0.08f, 0.35f); if (biteT > 0.55f) biteT = -1f; }
+            // rear up a little while roaring, lunge down when biting
+            float pitchDeg = bodyPitch * Mathf.Rad2Deg - roarE * 6f + biteE * 5f;
+            transform.SetPositionAndRotation(pos, Quaternion.Euler(pitchDeg, (heading + extraYaw) * Mathf.Rad2Deg, bodyRoll * Mathf.Rad2Deg));
+            float animSpeed = speed / Mathf.Max(0.1f, scale);
+            if (anim && paramNames.Contains("Speed")) anim.SetFloat("Speed", animSpeed);
+            // walk-only models: play the walk cycle as fast as the animal moves (frozen pose when standing)
+            if (anim && paramNames.Contains("WalkOnly"))
+                anim.speed = anim.GetCurrentAnimatorStateInfo(0).IsName("Move") ? Mathf.Clamp(animSpeed / 3f, 0f, 2.5f) : 1f;
             if (model)
             {
                 float y = modelBaseY - crouch * 0.25f * scale;
@@ -159,6 +191,16 @@ namespace DinoRush
                     var want = Quaternion.FromToRotation(headBone.forward, to.normalized) * headBone.rotation;
                     headBone.rotation = Quaternion.Slerp(headBone.rotation, want, lookWeight * 0.6f);
                 }
+            }
+            // bone offsets only on animated rigs (the animator resets the pose every frame)
+            if (anim && (roarE > 0.001f || biteE > 0.001f))
+            {
+                Vector3 right = transform.right;
+                float shake = Mathf.Sin(Time.time * 38f) * roarE;
+                if (neckBone) neckBone.rotation = Quaternion.AngleAxis(-12f * roarE + 6f * biteE, right) * neckBone.rotation;
+                if (headBone) headBone.rotation = Quaternion.AngleAxis(-16f * roarE + 1.5f * shake + 8f * biteE, right) * headBone.rotation;
+                float open = 32f * roarE + 3f * shake + 28f * (biteT >= 0f && biteT < 0.18f ? biteE : 0f);
+                if (jawBone) jawBone.rotation = Quaternion.AngleAxis(open, right) * jawBone.rotation;
             }
         }
 
