@@ -213,6 +213,9 @@ function setProgress(p, label) {
 
 async function init() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // GPU hiccup (driver reset, too much memory): let the browser restore the canvas instead of going black
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('그래픽이 잠깐 멈췄어요. 복구 중… (계속되면 화질을 낮춰 주세요)'); }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => toast('복구됐어요!'), false);
   app.maxPR = Math.min(window.devicePixelRatio || 1, Q.high ? 2 : 1.5);
   app.pr = app.maxPR;
   renderer.setPixelRatio(app.pr);
@@ -493,8 +496,35 @@ const inertiaQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), dragQ =
 const camWorld = new THREE.Vector3(), fwd = new THREE.Vector3();
 const statsAcc = { t: 0, n: 0 };
 
+// one bad frame must never freeze the ride: keep the loop alive and show what went wrong
 function loop(now) {
   requestAnimationFrame(loop);
+  try { frame(now); } catch (e) { showErr(e); app.last = now; }
+}
+
+let errShown = 0;
+function showErr(e) {
+  console.error(e);
+  if (errShown++ > 0) return;
+  let box = document.getElementById('errBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'errBox';
+    box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;max-width:min(90vw,460px);padding:10px 12px;border-radius:8px;background:rgba(120,20,20,.92);color:#fff;font:13px/1.4 system-ui,sans-serif';
+    document.body.appendChild(box);
+  }
+  const msg = (e && (e.message || e.reason && e.reason.message)) || String(e);
+  box.innerHTML = '';
+  const t = document.createElement('div'); t.textContent = '문제가 생겼어요 (계속 타도 돼요): ' + msg; box.appendChild(t);
+  const b = document.createElement('button'); b.textContent = '새로고침'; b.style.cssText = 'margin-top:6px;padding:4px 10px';
+  b.onclick = () => location.reload(); box.appendChild(b);
+  const x = document.createElement('button'); x.textContent = '닫기'; x.style.cssText = 'margin:6px 0 0 6px;padding:4px 10px';
+  x.onclick = () => { box.remove(); errShown = 0; }; box.appendChild(x);
+}
+window.addEventListener('error', e => showErr(e.error || e));
+window.addEventListener('unhandledrejection', e => showErr(e.reason || e));
+
+function frame(now) {
   const dt = Math.min(0.05, (now - app.last) / 1000);
   app.last = now;
   const time = now / 1000;
@@ -748,7 +778,8 @@ function loop(now) {
   if (statsAcc.t > 2) {
     const fps = statsAcc.n / statsAcc.t;
     statsAcc.t = 0; statsAcc.n = 0;
-    if (fps < 40 && app.pr > 0.7) { app.pr = Math.max(0.7, app.pr - 0.15); renderer.setPixelRatio(app.pr); onResize(); }
+    app.fastN = fps > 57 ? (app.fastN || 0) + 1 : 0;
+    if (fps < 40 && app.pr > 0.7) { app.pr = Math.max(0.7, app.pr - 0.15); app.prDownT = time; renderer.setPixelRatio(app.pr); onResize(); }
     else if (fps < 28 && !app.lite && app.state === 'ride') {
       // last resort for slow phones: shorter view distance
       app.lite = true;
@@ -756,7 +787,7 @@ function loop(now) {
       scene.fog.density = 0.0042;
       world.sun.castShadow = false;
     }
-    else if (fps > 57 && app.pr < app.maxPR) { app.pr = Math.min(app.maxPR, app.pr + 0.1); renderer.setPixelRatio(app.pr); onResize(); }
+    else if (app.fastN >= 3 && time - (app.prDownT || -99) > 20 && app.pr < app.maxPR) { app.fastN = 0; app.pr = Math.min(app.maxPR, app.pr + 0.1); renderer.setPixelRatio(app.pr); onResize(); }
     $('fps').textContent = Math.round(fps) + ' fps';
   }
 }
