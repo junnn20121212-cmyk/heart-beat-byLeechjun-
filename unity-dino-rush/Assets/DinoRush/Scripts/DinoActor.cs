@@ -28,6 +28,9 @@ namespace DinoRush
 
         Animator anim;
         Transform jawBone, neckBone;
+        // which local axis of the head bone points out of the snout (rigs differ: Blender bones point along Y)
+        Vector3 headFwdLocal = Vector3.forward;
+        Quaternion headRest, neckRest, jawRest;
         float roarT = -1f, biteT = -1f;   // procedural roar / bite for models without those animations
         int hasRoarState = -1, hasAttackState = -1;
         readonly HashSet<string> paramNames = new HashSet<string>();
@@ -64,6 +67,10 @@ namespace DinoRush
             if (!a.headBone) a.headBone = FindBone(m.transform, new[] { "head", "Head", "HEAD", "skull", "Skull" });
             a.jawBone = FindBone(m.transform, new[] { "jaw", "Jaw", "JAW", "mandible", "Mandible", "Mouth" });
             a.neckBone = FindBone(m.transform, new[] { "neck", "Neck", "NECK" });
+            // the model faces the actor's forward here, so this is the snout direction in head-bone space
+            if (a.headBone) { a.headFwdLocal = Quaternion.Inverse(a.headBone.rotation) * root.transform.forward; a.headRest = a.headBone.localRotation; }
+            if (a.neckBone) a.neckRest = a.neckBone.localRotation;
+            if (a.jawBone) a.jawRest = a.jawBone.localRotation;
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             if (swim) a.SetBool("Swim", true);
             return a;
@@ -183,17 +190,34 @@ namespace DinoRush
                 }
                 model.localPosition = new Vector3(0, y, 0);
             }
+            // rigs without an animator keep whatever we did last frame: start from the rest pose
+            if (!anim)
+            {
+                if (headBone) headBone.localRotation = headRest;
+                if (neckBone) neckBone.localRotation = neckRest;
+                if (jawBone) jawBone.localRotation = jawRest;
+            }
             if (headBone && lookTarget.HasValue && lookWeight > 0.01f)
             {
                 Vector3 to = lookTarget.Value - headBone.position;
                 if (Vector3.Angle(transform.forward, to) < 100)
                 {
-                    var want = Quaternion.FromToRotation(headBone.forward, to.normalized) * headBone.rotation;
-                    headBone.rotation = Quaternion.Slerp(headBone.rotation, want, lookWeight * 0.6f);
+                    // turn at most 35°, shared between neck and head so the head never looks broken off
+                    Vector3 snout = headBone.rotation * headFwdLocal;
+                    var full = Quaternion.FromToRotation(snout, to.normalized);
+                    full.ToAngleAxis(out float ang, out Vector3 axis);
+                    if (ang > 180f) ang -= 360f;
+                    ang = Mathf.Clamp(ang, -35f, 35f) * Mathf.Clamp01(lookWeight);
+                    if (neckBone && neckBone != headBone && headBone.IsChildOf(neckBone))
+                    {
+                        neckBone.rotation = Quaternion.AngleAxis(ang * 0.4f, axis) * neckBone.rotation;
+                        headBone.rotation = Quaternion.AngleAxis(ang * 0.6f, axis) * headBone.rotation;
+                    }
+                    else headBone.rotation = Quaternion.AngleAxis(ang, axis) * headBone.rotation;
                 }
             }
             // bone offsets only on animated rigs (the animator resets the pose every frame)
-            if (anim && (roarE > 0.001f || biteE > 0.001f))
+            if (roarE > 0.001f || biteE > 0.001f)
             {
                 Vector3 right = transform.right;
                 float shake = Mathf.Sin(Time.time * 38f) * roarE;
