@@ -42,6 +42,13 @@ namespace DinoRush
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             title = MakeText(go.transform, "DINO RUSH", new Vector3(0, -0.9f, 4), 0.06f, new Color(0.95f, 0.71f, 0.2f), font);
             hint = MakeText(go.transform, "클릭하거나 스페이스를 누르면 탑승합니다", new Vector3(0, -1.25f, 4), 0.018f, new Color(0.95f, 0.92f, 0.82f), font);
+            // model credits (CC BY): small, bottom of the title screen
+            var credits = Credits.Load();
+            if (credits.Count > 0)
+            {
+                var ct = MakeText(go.transform, "3D 모델: " + string.Join("\n", credits), new Vector3(0, -1.58f, 4), 0.0085f, new Color(0.85f, 0.85f, 0.8f, 0.8f), font);
+                ct.anchor = TextAnchor.UpperCenter;
+            }
             if (rideCam) rideCam.enabled = false;
             active = true;
         }

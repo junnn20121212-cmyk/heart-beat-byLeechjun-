@@ -31,6 +31,8 @@ namespace DinoRush.EditorTools
         int speciesIndex;
         int yawIndex;
         bool fixMaterials = true;
+        string credit = "";
+        string creditFor;
         string lastPath;
         readonly List<string> clipNames = new List<string>();
         readonly List<Role> clipRoles = new List<Role>();
@@ -111,6 +113,27 @@ namespace DinoRush.EditorTools
             if (changed) { so.ApplyModifiedPropertiesWithoutUndo(); imp.SaveAndReimport(); }
         }
 
+        static string ReadCredit(string key)
+        {
+            var ta = AssetDatabase.LoadAssetAtPath<TextAsset>(Credits.AssetPath);
+            return ta && Credits.Parse(ta.text).TryGetValue(key, out var c) ? c : "";
+        }
+
+        // one line per species in Resources/DinoRushCredits.txt (shown on the title screen)
+        internal static void WriteCredit(string key, string text)
+        {
+            text = (text ?? "").Replace("\r", " ").Replace("\n", " ").Replace("|", "/").Trim();
+            string full = Path.GetFullPath(Credits.AssetPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            var d = File.Exists(full) ? Credits.Parse(File.ReadAllText(full)) : new Dictionary<string, string>();
+            if (text.Length == 0) { if (!d.Remove(key)) return; }
+            else d[key] = text;
+            var lines = new List<string> { "# 3D 모델 크레딧 (종류|만든 사람). 직접 고쳐도 돼요." };
+            foreach (var kv in d) lines.Add(kv.Key + "|" + kv.Value);
+            File.WriteAllText(full, string.Join("\n", lines) + "\n");
+            AssetDatabase.ImportAsset(Credits.AssetPath);
+        }
+
         static Role Guess(string name)
         {
             string n = name.ToLowerInvariant();
@@ -156,6 +179,10 @@ namespace DinoRush.EditorTools
             speciesIndex = Mathf.Clamp(speciesIndex, 0, sp.Length - 1);
             speciesIndex = EditorGUILayout.Popup("어떤 공룡?", speciesIndex, sp.Select(Label).ToArray());
             yawIndex = EditorGUILayout.Popup(new GUIContent("방향 돌리기", "타 보고 공룡이 옆이나 뒤를 보고 걸으면 바꾸세요"), yawIndex, YawLabels);
+            if (creditFor != sp[speciesIndex]) { creditFor = sp[speciesIndex]; credit = ReadCredit(creditFor); }
+            EditorGUILayout.LabelField(new GUIContent("만든 사람 (크레딧)", "Sketchfab 다운로드 창의 COPY CREDITS 를 눌러 여기에 붙여넣으세요 (Ctrl+V). 타이틀 화면에 작게 표시돼요."));
+            credit = EditorGUILayout.TextArea(credit, GUILayout.MinHeight(34));
+            EditorGUILayout.LabelField("   Sketchfab → Download → COPY CREDITS → 여기에 Ctrl+V", EditorStyles.miniLabel);
             fixMaterials = EditorGUILayout.Toggle(new GUIContent("텍스처 자동 고치기", "색이 하얗거나 분홍색이면 모델 옆의 그림 파일을 찾아 붙여요"), fixMaterials);
 
             EditorGUILayout.Space(8);
@@ -353,6 +380,7 @@ namespace DinoRush.EditorTools
                 }
                 EditorUtility.SetDirty(dir);
                 EditorSceneManager.MarkSceneDirty(dir.gameObject.scene);
+                WriteCredit(species, credit);
                 where = $"'{Label(species)}' 칸에 넣었어요. Ctrl+S로 씬을 저장하고 ▶ Play 해보세요.";
             }
 
