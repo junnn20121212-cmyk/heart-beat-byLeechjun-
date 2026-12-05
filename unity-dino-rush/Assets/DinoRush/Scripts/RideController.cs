@@ -87,6 +87,38 @@ namespace DinoRush
         public void FovKick(float deg) { fovKick = Mathf.Max(fovKick, deg); }
         public bool Underwater { get; private set; }
 
+        // ---- end credits: model authors (CC BY) roll up in front of the rider after arrival ----
+        TextMesh creditsText;
+        float creditsTime;
+        void UpdateEndCredits()
+        {
+            if (!cam) return;
+            if (!creditsText)
+            {
+                var list = Credits.Load();
+                if (list.Count == 0) { creditsTime = 0; return; }
+                var g = new GameObject("End credits");
+                g.transform.SetParent(cam.transform, false);
+                creditsText = g.AddComponent<TextMesh>();
+                var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                creditsText.font = f; g.GetComponent<MeshRenderer>().sharedMaterial = f.material;
+                creditsText.text = "DINO RUSH\n\n3D 모델 제작\n\n" + string.Join("\n\n", list) + "\n\n\n탑승해 주셔서 감사합니다!";
+                creditsText.fontSize = 64; creditsText.characterSize = 0.0045f;
+                creditsText.anchor = TextAnchor.UpperCenter; creditsText.alignment = TextAlignment.Center;
+                creditsTime = 6f + list.Count * 2.5f;
+            }
+            float t = endT - 2.5f;   // start after the "arrived" sign
+            float total = creditsTime + restartDelay - 2.8f;   // fade out just before the next ride starts
+            bool on = t > 0 && t < total;
+            creditsText.gameObject.SetActive(on);
+            if (!on) return;
+            float a = Mathf.Clamp01(t / 1.2f) * Mathf.Clamp01((total - t) / 1.2f);
+            creditsText.color = new Color(1f, 0.95f, 0.85f, a);
+            // roll slowly upward through the view, 0.6 m in front of the eyes (works in VR too)
+            creditsText.transform.localPosition = new Vector3(0, -0.22f + t * 0.03f, 0.6f);
+            creditsText.transform.localRotation = Quaternion.identity;
+        }
+
         public void StartRide()
         {
             state = "countdown";
@@ -97,6 +129,7 @@ namespace DinoRush
             if (lapBar) lapBar.localRotation = Quaternion.Euler(-BarUp * Mathf.Rad2Deg, 0, 0);
             if (audioDir) audioDir.Announce();
             if (headLook) headLook.Recenter();
+            if (creditsText) creditsText.gameObject.SetActive(false);
         }
 
         void Update()
@@ -110,7 +143,8 @@ namespace DinoRush
                     endT += dt; Speed = 0;
                     if (sign) sign.text = "도착! 살아남았습니다";
                     if (endT > 1.8f && lapBar) lapBar.localRotation = Quaternion.Euler(-BarUp * Mathf.Rad2Deg, 0, 0);
-                    if (endT > restartDelay) StartRide();
+                    UpdateEndCredits();
+                    if (endT > restartDelay + creditsTime) StartRide();
                     break;
             }
             var sm = Track.Sample(S);
