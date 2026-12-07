@@ -59,7 +59,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <canvas id="c" aria-label="게임 화면"></canvas>
   <div class="hud">
     <div class="row">
-      <div class="big" id="dist">0m</div>
+      <div class="big" id="dist">0:00</div>
       <div class="wv" id="wave">WAVE 0</div>
       <div class="sp"></div>
       <button class="ic" id="pause" aria-label="일시정지">Ⅱ</button>
@@ -76,7 +76,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <div class="ov on" id="menu">
     <div class="card">
       <h1>돌격 스쿼드</h1>
-      <p>끝없이 몰려오는 적군을 최대한 멀리 밀어붙이세요!</p>
+      <p>끝없이 몰려오는 적군을 최대한 오래 막아내세요!</p>
       <div class="tips">
         <div class="tip"><b class="g">+1</b>왼쪽 좁은 길: 지나가면 병사 증가, 쏘면 숫자가 커져요</div>
         <div class="tip"><b class="o">500</b>보상 상자: 숫자만큼 맞히면 기관총·강화탄·로켓·지원군</div>
@@ -95,7 +95,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
     <div class="card">
       <h2 class="bad">전멸...</h2>
       <div class="stats">
-        <div><b id="sD">0m</b><span>진격 거리</span></div>
+        <div><b id="sD">0m</b><span>버틴 시간</span></div>
         <div><b id="sW">0</b><span>도달 웨이브</span></div>
         <div><b id="sK">0</b><span>처치한 적</span></div>
         <div><b id="sN">0</b><span>최대 병사</span></div>
@@ -116,7 +116,7 @@ const ro=new ResizeObserver(resize);ro.observe(cv);resize();
 if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 
 /* ---------- projection: road x in [-1,1], z = distance ahead of squad ---------- */
-const CB=3.2,FAR=46,LANE=-.53;
+const CB=3.2,FAR=46,LANE=-.25;
 const hor=()=>H*.27,base=()=>H*.8,RW=()=>Math.min(W*.44,H*.3);
 function P(x,z){const s=CB/Math.max(.08,z+CB);return [W/2+x*RW()*s,hor()+(base()-hor())*s,s];}
 const K=s=>s*RW()/150;
@@ -129,16 +129,17 @@ const PAT=['c','w','c','w','w','c','w','c','w','w'];
 
 /* ---------- state ---------- */
 let S;
-function fresh(){return{st:'menu',d:0,spd:0,px:-.75,n:5,maxN:5,wave:0,kills:0,lg:[],cr:[],en:[],bul:[],rk:[],parts:[],texts:[],nextLg:6,nextEv:18,evI:0,nCr:0,mg:0,dm:0,rkL:0,rkT:2,fire:0,t:0,shake:0,drain:0}}
+function fresh(){return{st:'menu',d:0,time:0,spd:0,px:-.62,n:5,maxN:5,wave:0,kills:0,lg:[],cr:[],en:[],bul:[],rk:[],parts:[],texts:[],nextLg:6,nextEv:18,evI:0,nCr:0,mg:0,dm:0,rkL:0,rkT:2,fire:0,t:0,shake:0,drain:0}}
 S=fresh();
 const OFF=[];for(let i=0;i<CAP;i++){const r=.045*Math.sqrt(i),a=i*2.39996;OFF.push([r*Math.cos(a),r*Math.sin(a)*.8]);}
 let sq=[];
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const R=()=>.045*Math.sqrt(Math.min(S.n,CAP))+.05;
 function syncSquad(){const m=Math.min(S.n,CAP);while(sq.length<m)sq.push({x:0,z:0,ph:Math.random()*6});while(sq.length>m)sq.pop();}
-let best=0;try{best=+localStorage.getItem('squadRushBest')||0}catch(e){}
-const showBest=()=>{$('best').textContent=(best?'최고 기록 '+best+'m · ':'')+'좌우 드래그 · 키보드 ← → / A D'};showBest();
+let best=0;try{best=+localStorage.getItem('squadRushBestT')||0}catch(e){}
+const showBest=()=>{$('best').textContent=(best?'최고 기록 '+fmt(best)+' · ':'')+'좌우 드래그 · 키보드 ← → / A D'};showBest();
 
 /* ---------- sound ---------- */
 let AC=null,muted=false,lastPop=0;
@@ -152,17 +153,17 @@ function toast(t,sub){$('msg').innerHTML='';$('msg').append(t);if(sub){const s=d
 function chips(pop){const set=(id,txt,l)=>{const c=$(id);c.textContent=txt+' Lv'+l;c.classList.toggle('on',l>0);if(pop===id){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>c.classList.remove('pop'),250);}};
   set('cMG','기관총',S.mg);set('cDM','강화탄',S.dm);set('cRK','로켓',S.rkL);}
 let hudD=-1,hudW=-1;
-function hud(){const d=Math.floor(S.d);if(d!==hudD){hudD=d;$('dist').textContent=d+'m';}if(S.wave!==hudW){hudW=S.wave;$('wave').textContent='WAVE '+S.wave;}}
+function hud(){const d=Math.floor(S.time);if(d!==hudD){hudD=d;$('dist').textContent=fmt(d);}if(S.wave!==hudW){hudW=S.wave;$('wave').textContent='WAVE '+S.wave;}}
 
 /* ---------- spawning ---------- */
 function spawnCrate(z){const pool=CRATES.filter(c=>c.k==='sp'||lvOf(c.k)<MAXL[c.k]);const tot=pool.reduce((a,c)=>a+c.w,0);let r=Math.random()*tot,t=pool[0];for(const c of pool){if((r-=c.w)<0){t=c;break;}}
   const hp=Math.round((60+S.nCr*80+S.wave*12)/10)*10;S.nCr++;
-  S.cr.push({z,x:-.15+Math.random()*.85,t,hp,max:hp,fl:0,done:0,fade:1});}
-function spawnWave(z){const w=++S.wave;const cnt=5+Math.floor(w*3)+ri(0,w);const hp=1+Math.floor((w-1)/3)+Math.floor(w*w/30);const cx=-.2+Math.random()*.9;
+  S.cr.push({z,x:LANE+.28+Math.random()*(.72-LANE-.28),t,hp,max:hp,fl:0,done:0,fade:1});}
+function spawnWave(z){const w=++S.wave;const cnt=8+Math.floor(w*4.5)+ri(0,w*2);const hp=1+Math.floor((w-1)/3)+Math.floor(w*w/30);const cx=-.1+Math.random()*.8;
   for(let j=0;j<cnt&&j<CAP;j++){const o=OFF[j];S.en.push({x:clamp(cx+o[0]*1.25,-.95,.95),z:z+o[1]*1.6,hp,max:hp,ph:Math.random()*6,act:0,big:0,fl:0});}
   if(w%4===0){const hp2=30+w*22;S.en.push({x:cx,z:z+1.6,hp:hp2,max:hp2,ph:0,act:0,big:1,fl:0});}}
 function spawn(){
-  while(S.nextLg<S.d+FAR){S.lg.push({z:S.nextLg,v:1,hit:0,fl:0,done:0,fade:1});S.nextLg+=2.6;}
+  while(S.nextLg<S.d+FAR){S.lg.push({z:S.nextLg,v:1,hit:0,fl:0,done:0,fade:1});S.nextLg+=1.5;}
   while(S.nextEv<S.d+FAR-4){const k=PAT[S.evI++%PAT.length];k==='c'?spawnCrate(S.nextEv):spawnWave(S.nextEv);S.nextEv+=Math.max(7,10.5-S.wave*.12);}
 }
 
@@ -170,9 +171,9 @@ function spawn(){
 let runId=0;
 function start(){S=fresh();runId++;S.st='run';sq=[];syncSquad();chips();hudD=hudW=-1;
   for(const id of ['menu','end','pz'])$(id).classList.remove('on');$('msg').classList.remove('on');snd(440,.15,'square',.05,2);}
-function over(){S.st='over';const d=Math.floor(S.d),id=runId;const nb=d>best;if(nb){best=d;try{localStorage.setItem('squadRushBest',best)}catch(e){}}
-  $('sD').textContent=d+'m';$('sW').textContent=S.wave;$('sK').textContent=S.kills;$('sN').textContent=S.maxN;
-  $('sB').textContent=nb?'새 최고 기록!':'최고 기록 '+best+'m';showBest();snd(200,.6,'sawtooth',.06,.3);
+function over(){S.st='over';const d=Math.floor(S.time),id=runId;const nb=d>best;if(nb){best=d;try{localStorage.setItem('squadRushBestT',best)}catch(e){}}
+  $('sD').textContent=fmt(d);$('sW').textContent=S.wave;$('sK').textContent=S.kills;$('sN').textContent=S.maxN;
+  $('sB').textContent=nb?'새 최고 기록!':'최고 기록 '+fmt(best);showBest();snd(200,.6,'sawtooth',.06,.3);
   setTimeout(()=>{if(id===runId&&S.st==='over')$('end').classList.add('on')},700);}
 function pause(on){if(on&&S.st==='run'){S.st='pause';$('pz').classList.add('on');}else if(!on&&S.st==='pause'){S.st='run';$('pz').classList.remove('on');}}
 $('go').onclick=start;$('again').onclick=start;
@@ -210,6 +211,7 @@ function update(dt){
   S.parts=S.parts.filter(p=>p.life>0&&p.h>-.05);
   for(const t of S.texts){t.y-=50*dt;t.life-=dt;}S.texts=S.texts.filter(t=>t.life>0);
   if(S.st!=='run')return;
+  S.time+=dt;
 
   S.spd+=(FWD-S.spd)*Math.min(1,dt*2);S.d+=S.spd*dt;
   const kd=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);S.px+=kd*2*dt;
@@ -218,12 +220,12 @@ function update(dt){
   spawn();
 
   /* firing: visible bullets capped, damage scaled so total DPS stays exact */
-  const per=2*(1+.5*S.mg),mul=1+.5*S.dm,rate=S.n*per,vis=Math.min(rate,VISCAP),dmg=vis>0?rate*mul/vis:0;
+  const per=2*(1+.5*S.mg),mul=2*(1+.5*S.dm),rate=S.n*per,vis=Math.min(rate,VISCAP),dmg=vis>0?rate*mul/vis:0;
   S.fire=Math.min(S.fire+vis*dt,3);
   while(S.fire>=1&&sq.length){S.fire--;const s=sq[Math.floor(Math.random()*sq.length)];S.bul.push({x:S.px+s.x,z:S.d+s.z+.1,vx:(Math.random()-.5)*.08,dmg,life:BLIFE});}
 
   for(const b of S.bul){const z0=b.z;b.z+=BSPD*dt;b.x+=b.vx*dt;b.life-=dt;
-    if(b.x<LANE+.02){for(const g of S.lg){if(g.done||g.z<z0-.05||g.z>b.z)continue;b.dead=1;g.fl=1;if(++g.hit>=5+g.v*4&&g.v<12){g.hit=0;g.v++;}break;}}
+    if(b.x<LANE+.02){for(const g of S.lg){if(g.done||g.z<z0-.05||g.z>b.z)continue;g.fl=1;if(++g.hit>=6+g.v*6&&g.v<6){g.hit=0;g.v++;}}}
     if(!b.dead)for(const c of S.cr){if(c.done||c.z<z0-.05||c.z>b.z+.05||Math.abs(b.x-c.x)>.23)continue;b.dead=1;c.fl=1;c.hp-=b.dmg;if(c.hp<=0){c.hp=0;reward(c);}break;}
     if(!b.dead)for(const e of S.en){if(e.hp<=0||e.z<z0-.3||e.z>b.z+.3||Math.abs(e.x-b.x)>(e.big?.2:.085))continue;b.dead=1;e.hp-=b.dmg;e.fl=1;if(e.hp<=0)killEnemy(e);break;}}
   S.bul=S.bul.filter(b=>!b.dead&&b.life>0);
@@ -298,19 +300,19 @@ function draw(){
   ctx.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<4;i++){const cx=((i*W*.37+S.t*8)%(W+160))-80,cy=h0*(.3+.15*(i%3));ctx.beginPath();ctx.ellipse(cx,cy,46,14,0,0,7);ctx.ellipse(cx+26,cy-8,28,14,0,0,7);ctx.fill();}
   ctx.fillStyle='#7cbf6a';ctx.beginPath();ctx.moveTo(-20,h0);for(let x=-20;x<=W+20;x+=W/8)ctx.lineTo(x,h0-18-14*Math.sin(x*.02+1));ctx.lineTo(W+20,h0);ctx.fill();
   ctx.fillStyle='#5fae4c';ctx.fillRect(-20,h0,W+40,H-h0+20);
-  const B0=3,first=Math.floor((S.d-3)/B0)*B0;
-  for(let wz=first+Math.ceil((FAR+3)/B0)*B0;wz>=first;wz-=B0){let z0=wz-S.d,z1=z0+B0;if(z1<-2.8)continue;z0=Math.max(z0,-2.8);
+  const B0=3,first=-3;
+  for(let wz=first+Math.ceil((FAR+3)/B0)*B0;wz>=first;wz-=B0){let z0=wz,z1=z0+B0;if(z1<-2.8)continue;z0=Math.max(z0,-2.8);
     const [,y0]=P(0,z0),[,y1]=P(0,z1),odd=Math.round(wz/B0)%2;
     ctx.fillStyle=odd?'#5fae4c':'#69b956';ctx.fillRect(-20,y1,W+40,y0-y1+1);
     const q=(xa,xb,c)=>{const a=P(xa,z0),b=P(xb,z0),c1=P(xb,z1),d1=P(xa,z1);quad(a,b,[c1[0],c1[1]+.5],[d1[0],d1[1]+.5],c);};
     q(-1,1,odd?'#e8d3a6':'#efdcb3');q(-1,LANE,odd?'#cfe0ee':'#d8e7f3');
     q(-1.08,-1,odd?'#fff':'#e5463e');q(1,1.08,odd?'#fff':'#e5463e');q(LANE-.015,LANE+.015,odd?'#ffd23f':'#fff');}
   const L=[];
-  const t0=Math.floor((S.d-2)/6)*6;for(let tz=t0;tz<S.d+FAR;tz+=6){const rz=tz-S.d;if(rz>-2){L.push([rz,()=>tree(-1.45,rz)]);L.push([rz+3,()=>tree(1.45,rz+3)]);}}
+  for(let tz=-0;tz<FAR;tz+=6){const rz=tz;if(rz>-2){L.push([rz,()=>tree(-1.45,rz)]);L.push([rz+3,()=>tree(1.45,rz+3)]);}}
   for(const g of S.lg)L.push([g.z-S.d+.02,()=>drawLg(g)]);
   for(const c of S.cr)L.push([c.z-S.d+.01,()=>drawCrate(c)]);
   for(const e of S.en){const rz=e.z-S.d;if(rz<-2.5||rz>FAR)continue;L.push([rz,()=>drawEnemy(e,rz)]);}
-  for(const s of sq)L.push([s.z,()=>{const [x,y,sc]=P(S.px+s.x,s.z);man(x,y,K(sc),true,s.ph,S.st==='run'||S.st==='menu',false,0);}]);
+  for(const s of sq)L.push([s.z,()=>{const [x,y,sc]=P(S.px+s.x,s.z);man(x,y,K(sc),true,s.ph,false,false,0);}]);
   L.sort((a,b)=>b[0]-a[0]);for(const o of L)o[1]();
   ctx.lineCap='round';ctx.strokeStyle=S.dm>0?'#ff9b3d':'#ffe35a';
   const hh=.15*RW();
