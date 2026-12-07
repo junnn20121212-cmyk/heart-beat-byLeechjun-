@@ -91,7 +91,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
       <div class="tips">
         <div class="tip"><b class="g">방</b>왼쪽 방은 안전하지만 총을 못 쏴요. 지나가는 +1로 병사를 모으세요</div>
         <div class="tip"><b class="w">울타리</b>적은 울타리를 부숴요. 부서지면 적이 병사를 덮쳐요</div>
-        <div class="tip"><b class="o">파병</b>오른쪽 작은 구멍에 3초 있으면 병사 100명을 보내 랜덤 보상 선택</div>
+        <div class="tip"><b class="o">파병</b>오른쪽 작은 구멍에 3초 있으면 병사 100명(갈수록 증가)을 보내 랜덤 보상 선택</div>
       </div>
       <button class="btn" id="go">출격!</button>
       <p class="note" id="best">좌우 드래그 · 키보드 ← → / A D</p>
@@ -103,7 +103,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   </div>
 
   <div class="ov" id="pick">
-    <div class="card"><h2>파병 보상</h2><p>병사 100명을 보내고 하나를 고르세요</p><div class="opts" id="opts"></div><button class="btn ghost" id="cancel">취소</button></div>
+    <div class="card"><h2>파병 보상</h2><p id="pkTxt">병사 100명을 보내고 하나를 고르세요</p><div class="opts" id="opts"></div><button class="btn ghost" id="cancel">취소</button></div>
   </div>
 
   <div class="ov" id="end">
@@ -137,8 +137,8 @@ function P(x,z){const s=CB/Math.max(.08,z+CB);return [W/2+x*RW()*s,hor()+(base()
 const K=s=>s*RW()/150;
 
 /* ---------- tuning ---------- */
-const FWD=2.6,BSPD=30,BLIFE=14/30,VISCAP=90,NMAX=999,CAP=150,EMAX=420,PADT=3;
-const COST=100,HX=.78;
+const FWD=2.6,BSPD=30,BLIFE=14/30,VISCAP=90,NMAX=999,CAP=150,EMAX=520,PADT=3;
+const HX=.78,cost=()=>100+(S?S.picks*50:0);
 const OPTS=[{k:'gun',name:'총기 강화',desc:'공격력 +100%',col:'#f08a24',ic:'총'},{k:'rate',name:'기관총',desc:'연사 속도 +40%',col:'#e0601b',ic:'연'},
   {k:'fence',name:'울타리 강화',desc:'최대 체력 ×1.5 · 완전 수리',col:'#a0672f',ic:'벽'},{k:'repair',name:'긴급 수리',desc:'최대 체력 +200 · 완전 수리',col:'#7a8a3a',ic:'수'},
   {k:'rk',name:'로켓',desc:'적 무리에 자동 범위 포격 +1',col:'#56657a',ic:'폭'}];
@@ -146,7 +146,7 @@ const OPTS=[{k:'gun',name:'총기 강화',desc:'공격력 +100%',col:'#f08a24',i
 /* ---------- state ---------- */
 let S;
 function fresh(){return{st:'menu',d:0,time:0,spd:FWD,px:.25,n:30,maxN:30,wave:0,kills:0,lg:[],en:[],bul:[],rk:[],parts:[],texts:[],nextLg:3,spAcc:0,
-  gun:1,rate:0,rkL:0,rkT:2,hT:0,hLock:0,poor:0,fHp:800,fMax:800,fUp:1,fire:0,t:0,shake:0,front:[]}}
+  picks:0,gun:1,rate:0,rkL:0,rkT:2,hT:0,hLock:0,poor:0,fHp:800,fMax:800,fUp:1,fire:0,t:0,shake:0,front:[]}}
 S=fresh();
 const OFF=[];for(let i=0;i<CAP;i++){const r=.045*Math.sqrt(i),a=i*2.39996;OFF.push([r*Math.cos(a),r*Math.sin(a)*.8]);}
 let sq=[];
@@ -178,20 +178,20 @@ const ehp=()=>1+Math.floor(S.time/20)+Math.floor(S.time*S.time/900);
 function addEnemy(x,z,big){if(S.en.length>=EMAX&&!big)return;const hp=big?60+S.time*4:ehp();
   S.en.push({x:clamp(x,LANE+.07,.95),z,hp,max:hp,ph:Math.random()*6,big:big?1:0,fl:0,stop:Math.random()*1.1,spd:(big?.8:1.1+Math.random()*.5)+Math.min(1,S.time/200)});}
 function spawn(dt){
-  while(S.nextLg<S.d+FAR){S.lg.push({z:S.nextLg,v:1,hit:0,fl:0,done:0,fade:1});S.nextLg+=.65;}
+  while(S.nextLg<S.d+FAR){S.lg.push({z:S.nextLg,v:1+Math.floor(Math.max(0,S.wave-1)/3),hit:0,fl:0,done:0,fade:1});S.nextLg+=.65;}
   if(S.st!=='run')return;
-  S.spAcc+=Math.min(45,9+S.time*.13)*dt;
+  S.spAcc+=Math.min(65,14+S.time*.2)*dt;
   while(S.spAcc>=1){S.spAcc--;addEnemy(LANE+.07+Math.random()*(.95-LANE-.07),S.d+FAR-3+Math.random()*4);}
   const w=1+Math.floor(S.time/20);
   if(w!==S.wave){S.wave=w;toast('WAVE '+w,w%3===0?'거대 병사 출현!':'적 대군이 몰려옵니다');snd(140,.5,'sawtooth',.05,.6);
-    const cx=.1+Math.random()*.6,cnt=30+w*10;for(let j=0;j<cnt&&j<CAP;j++){const o=OFF[j];addEnemy(cx+o[0]*1.3,S.d+FAR-4+o[1]*1.6);}
+    const cx=.1+Math.random()*.6,cnt=40+w*14;for(let j=0;j<cnt&&j<OFF.length;j++){const o=OFF[j];addEnemy(cx+o[0]*1.3,S.d+FAR-4+o[1]*1.6);}
     if(w%3===0)for(let j=0;j<Math.floor(w/3);j++)addEnemy(.1+Math.random()*.7,S.d+FAR-2+j*1.5,1);}
 }
 
 /* ---------- flow ---------- */
 let runId=0;
 function start(){S=fresh();runId++;S.st='run';sq=[];syncSquad();chips();hudD=hudW=hudF=-1;
-  for(let i=0;i<300;i++)addEnemy(LANE+.07+Math.random()*(.95-LANE-.07),S.d+9+Math.random()*37);
+  for(let i=0;i<400;i++)addEnemy(LANE+.07+Math.random()*(.95-LANE-.07),S.d+9+Math.random()*37);
   for(const id of ['menu','end','pz','pick'])$(id).classList.remove('on');$('msg').classList.remove('on');snd(440,.15,'square',.05,2);}
 function over(){S.st='over';const d=Math.floor(S.time),id=runId;const nb=d>best;if(nb){best=d;try{localStorage.setItem('squadRushBestF',best)}catch(e){}}
   $('sD').textContent=fmt(d);$('sW').textContent=S.wave;$('sK').textContent=S.kills;$('sN').textContent=S.maxN;
@@ -209,13 +209,13 @@ function addN(v){S.n=clamp(S.n+v,0,NMAX);S.maxN=Math.max(S.maxN,S.n);syncSquad()
 function killSoldier(){if(S.n<=0)return;const s=sq[sq.length-1];burst(S.px+(s?s.x:0),s?s.z:0,'#2f7df6',4);addN(-1);}
 function killEnemy(e){e.hp=0;S.kills++;burst(e.x,e.z,'#e5463e',e.big?30:5,e.big?.4:.12);pop();if(e.big){S.shake=.5;snd(110,.4,'sawtooth',.06,.5);}}
 let choices=[];
-function openPick(){S.st='pick';const pool=OPTS.slice();choices=[];while(choices.length<3){choices.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
+function openPick(){S.st='pick';$('pkTxt').textContent='병사 '+cost()+'명을 보내고 하나를 고르세요';const pool=OPTS.slice();choices=[];while(choices.length<3){choices.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
   const box=$('opts');box.textContent='';choices.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';const ic=document.createElement('i');ic.style.background=o.col;ic.textContent=o.ic;
     const t=document.createElement('span');t.textContent=(i+1)+'. '+o.name;const d=document.createElement('small');d.textContent=o.desc;t.append(d);b.append(ic,t);b.onclick=()=>choose(i);box.append(b);});
   $('pick').classList.add('on');snd(660,.15,'square',.04,1.5);setTimeout(()=>{const b=box.querySelector('button');if(b)b.focus();},50);}
 function choose(i){if(S.st!=='pick'||!choices[i])return;const o=choices[i];$('pick').classList.remove('on');S.st='run';S.hT=0;
-  if(S.n-COST<1){S.poor=1;S.hLock=1;return;}
-  addN(-COST);burst(S.px,0,o.col,24,.3);snd(523,.12);setTimeout(()=>snd(784,.2),110);ftext('−'+COST,'#ffd23f',110);
+  if(S.n-cost()<1){S.poor=1;S.hLock=1;return;}
+  const c=cost();addN(-c);S.picks++;burst(S.px,0,o.col,24,.3);snd(523,.12);setTimeout(()=>snd(784,.2),110);ftext('−'+c,'#ffd23f',110);
   if(o.k==='gun'){S.gun++;chips();bump('cG');toast('총기 Lv'+S.gun+'!','공격력 +100%');}
   else if(o.k==='rate'){S.rate++;chips();bump('cF');toast('기관총 Lv'+S.rate+'!','연사 속도 +40%');}
   else if(o.k==='fence'){S.fMax=Math.round(S.fMax*1.5);S.fHp=S.fMax;S.fUp=1;toast('울타리 강화!','체력 '+S.fMax+' · 완전 수리');}
@@ -251,7 +251,7 @@ function update(dt){
 
   /* deploy hole on the right edge: stand 3 s to open the reward pick */
   if(S.px<HX){S.hT=0;S.hLock=0;S.poor=0;}
-  else if(!S.hLock){S.hT+=dt;if(S.hT>=PADT){S.hT=0;if(S.n-COST<1){S.poor=1;S.hLock=1;snd(150,.15,'square',.04);}else{openPick();return;}}}
+  else if(!S.hLock){S.hT+=dt;if(S.hT>=PADT){S.hT=0;if(S.n-cost()<1){S.poor=1;S.hLock=1;snd(150,.15,'square',.04);}else{openPick();return;}}}
 
   /* targets: the enemies nearest the fence */
   S.front=S.en.filter(e=>e.hp>0&&e.z-S.d<14).sort((a,b)=>a.z-b.z).slice(0,14);
@@ -298,6 +298,7 @@ function update(dt){
 /* ---------- drawing ---------- */
 function man(x,y,k,blue,ph,mv,face,fl){
   const body=fl?'#fff':blue?'#2f7df6':'#e5463e',dark=blue?'#1a4fb8':'#a32520';
+  if(k<.42){ctx.fillStyle=body;ctx.fillRect(x-6*k,y-22*k,12*k,22*k);ctx.fillStyle=dark;ctx.fillRect(x-5*k,y-30*k,10*k,8*k);return;}
   ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x,y,8*k,3.2*k,0,0,7);ctx.fill();
   const st=mv?Math.sin(ph)*3*k:0;ctx.fillStyle='#283247';
   ctx.fillRect(x-5*k,y-9*k+Math.max(0,st),3.6*k,9*k-Math.max(0,st));ctx.fillRect(x+1.4*k,y-9*k+Math.max(0,-st),3.6*k,9*k-Math.max(0,-st));
@@ -375,8 +376,8 @@ function draw(){
   card(P(-1,0)[0],P(LANE,0)[0],inR&&run?'rgba(26,79,184,.95)':'rgba(26,79,184,.7)','병사 모으기 방',inR&&run?'사격 불가':'',  '#cfe0ff');
   const hx=Math.min(P(HX,0)[0],W-92);
   card(P(LANE,0)[0],hx,!inR&&!inH&&run?'rgba(214,49,42,.92)':'rgba(20,35,58,.7)','사격 위치',!inR&&!inH&&run?'발사 중!':'','#ffd6d2');
-  card(hx,W,inH&&run?'#d49a00':'rgba(20,35,58,.78)','파병','병사 '+COST,S.n-COST<1?'#ff9d94':'#ffe680',inH&&run?(S.poor?1:S.hT/PADT):null);
-  if(inH&&run&&(S.poor||S.n-COST<1))txt('병사 부족',P(.9,0)[0],ly-12,14,'#ff6b5e');
+  card(hx,W,inH&&run?'#d49a00':'rgba(20,35,58,.78)','파병','병사 '+cost(),S.n-cost()<1?'#ff9d94':'#ffe680',inH&&run?(S.poor?1:S.hT/PADT):null);
+  if(inH&&run&&(S.poor||S.n-cost()<1))txt('병사 부족',P(.9,0)[0],ly-12,14,'#ff6b5e');
   for(const t of S.texts){ctx.globalAlpha=Math.min(1,t.life*2);txt(t.txt,t.x,t.y,34,t.col);}
   ctx.globalAlpha=1;ctx.restore();
 }
