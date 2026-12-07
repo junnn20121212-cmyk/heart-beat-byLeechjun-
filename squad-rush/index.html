@@ -124,6 +124,7 @@ const K=s=>s*RW()/150;
 /* ---------- tuning ---------- */
 const FWD=2.6,BSPD=28,BLIFE=14/28,VISCAP=45,NMAX=999,CAP=150;
 const CRATES=[{k:'mg',name:'기관총',col:'#f08a24',w:34},{k:'dm',name:'강화탄',col:'#14a39a',w:24},{k:'rk',name:'로켓',col:'#56657a',w:20},{k:'sp',name:'지원군',col:'#2f7df6',w:22}];
+const MAXL={mg:5,dm:5,rk:4};const lvOf=k=>k==='mg'?S.mg:k==='dm'?S.dm:S.rkL;
 const PAT=['c','w','c','w','w','c','w','c','w','w'];
 
 /* ---------- state ---------- */
@@ -154,10 +155,10 @@ let hudD=-1,hudW=-1;
 function hud(){const d=Math.floor(S.d);if(d!==hudD){hudD=d;$('dist').textContent=d+'m';}if(S.wave!==hudW){hudW=S.wave;$('wave').textContent='WAVE '+S.wave;}}
 
 /* ---------- spawning ---------- */
-function spawnCrate(z){const tot=CRATES.reduce((a,c)=>a+c.w,0);let r=Math.random()*tot,t=CRATES[0];for(const c of CRATES){if((r-=c.w)<0){t=c;break;}}
+function spawnCrate(z){const pool=CRATES.filter(c=>c.k==='sp'||lvOf(c.k)<MAXL[c.k]);const tot=pool.reduce((a,c)=>a+c.w,0);let r=Math.random()*tot,t=pool[0];for(const c of pool){if((r-=c.w)<0){t=c;break;}}
   const hp=Math.round((60+S.nCr*80+S.wave*12)/10)*10;S.nCr++;
   S.cr.push({z,x:-.15+Math.random()*.85,t,hp,max:hp,fl:0,done:0,fade:1});}
-function spawnWave(z){const w=++S.wave;const cnt=4+Math.floor(w*2.2)+ri(0,w);const hp=1+Math.floor((w-1)/4);const cx=-.2+Math.random()*.9;
+function spawnWave(z){const w=++S.wave;const cnt=5+Math.floor(w*3)+ri(0,w);const hp=1+Math.floor((w-1)/3)+Math.floor(w*w/30);const cx=-.2+Math.random()*.9;
   for(let j=0;j<cnt&&j<CAP;j++){const o=OFF[j];S.en.push({x:clamp(cx+o[0]*1.25,-.95,.95),z:z+o[1]*1.6,hp,max:hp,ph:Math.random()*6,act:0,big:0,fl:0});}
   if(w%4===0){const hp2=30+w*22;S.en.push({x:cx,z:z+1.6,hp:hp2,max:hp2,ph:0,act:0,big:1,fl:0});}}
 function spawn(){
@@ -185,7 +186,7 @@ function addN(v){S.n=clamp(S.n+v,0,NMAX);S.maxN=Math.max(S.maxN,S.n);syncSquad()
 function killSoldier(){if(S.n<=0)return;const s=sq[sq.length-1];burst(S.px+(s?s.x:0),s?s.z:0,'#2f7df6',5);addN(-1);}
 function killEnemy(e){e.hp=0;S.kills++;burst(e.x,e.z,'#e5463e',e.big?30:6,e.big?.4:.12);pop();if(e.big){S.shake=.5;snd(110,.4,'sawtooth',.06,.5);}}
 function reward(c){c.done=1;burst(c.x,c.z,c.t.col,24,.3);S.shake=.3;snd(523,.12);setTimeout(()=>snd(784,.2),110);
-  const k=c.t.k;
+  let k=c.t.k;if(k!=='sp'&&lvOf(k)>=MAXL[k])k='sp';
   if(k==='mg'){S.mg++;chips('cMG');toast('기관총 Lv'+S.mg+'!','연사 속도 +50%');}
   else if(k==='dm'){S.dm++;chips('cDM');toast('강화탄 Lv'+S.dm+'!','공격력 +50%');}
   else if(k==='rk'){S.rkL++;chips('cRK');toast('로켓 Lv'+S.rkL+'!','자동 로켓 포격');}
@@ -222,7 +223,7 @@ function update(dt){
   while(S.fire>=1&&sq.length){S.fire--;const s=sq[Math.floor(Math.random()*sq.length)];S.bul.push({x:S.px+s.x,z:S.d+s.z+.1,vx:(Math.random()-.5)*.08,dmg,life:BLIFE});}
 
   for(const b of S.bul){const z0=b.z;b.z+=BSPD*dt;b.x+=b.vx*dt;b.life-=dt;
-    if(b.x<LANE+.02){for(const g of S.lg){if(g.done||g.z<z0-.05||g.z>b.z)continue;b.dead=1;g.fl=1;if(++g.hit>=4+g.v*3&&g.v<25){g.hit=0;g.v++;}break;}}
+    if(b.x<LANE+.02){for(const g of S.lg){if(g.done||g.z<z0-.05||g.z>b.z)continue;b.dead=1;g.fl=1;if(++g.hit>=5+g.v*4&&g.v<12){g.hit=0;g.v++;}break;}}
     if(!b.dead)for(const c of S.cr){if(c.done||c.z<z0-.05||c.z>b.z+.05||Math.abs(b.x-c.x)>.23)continue;b.dead=1;c.fl=1;c.hp-=b.dmg;if(c.hp<=0){c.hp=0;reward(c);}break;}
     if(!b.dead)for(const e of S.en){if(e.hp<=0||e.z<z0-.3||e.z>b.z+.3||Math.abs(e.x-b.x)>(e.big?.2:.085))continue;b.dead=1;e.hp-=b.dmg;e.fl=1;if(e.hp<=0)killEnemy(e);break;}}
   S.bul=S.bul.filter(b=>!b.dead&&b.life>0);
@@ -245,10 +246,10 @@ function update(dt){
   /* enemies */
   const front=r*.8+.15;
   for(const e of S.en){if(e.hp<=0)continue;e.fl=Math.max(0,e.fl-dt*6);const rel=e.z-S.d;if(rel<24)e.act=1;
-    if(e.act){e.z-=(e.big?.9:1.6)*dt;e.x+=clamp(S.px-e.x,-1,1)*(e.big?.3:.5)*dt;e.ph+=dt*10;}
+    if(e.act){e.z-=(e.big?.9:1.6+Math.min(1.2,S.wave*.04))*dt;e.x+=clamp(S.px-e.x,-1,1)*(e.big?.3:.5)*dt;e.ph+=dt*10;}
     if(Math.abs(e.x-S.px)<r+(e.big?.15:.04)&&rel<front+(e.big?.25:0)&&rel>-.6&&S.n>0){
       if(e.big){e.z=S.d+front+.25;S.drain+=dt*(3+S.wave*.1);while(S.drain>=1){S.drain--;killSoldier();}S.shake=Math.max(S.shake,.25);}
-      else{e.hp=0;burst(e.x,e.z,'#e5463e',5);killSoldier();S.shake=Math.max(S.shake,.2);pop(160);}}}
+      else{e.hp=0;burst(e.x,e.z,'#e5463e',5);for(let i=1+Math.floor(S.wave/12);i>0;i--)killSoldier();S.shake=Math.max(S.shake,.2);pop(160);}}}
   S.en=S.en.filter(e=>e.hp>0&&e.z-S.d>-3);
   if(S.n<=0)over();
 }
