@@ -131,8 +131,8 @@ const ro=new ResizeObserver(resize);ro.observe(cv);resize();
 if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 
 /* ---------- projection: road x in [-1,1], z = distance ahead of squad ---------- */
-const CB=3.2,FAR=46,LANE=-.25,BZ=1.7;
-const hor=()=>H*.25,base=()=>H*.74,RW=()=>Math.min(W*.44,H*.3);
+const CB=5.2,FAR=46,LANE=-.25,BZ=1.7;
+const hor=()=>H*.1,base=()=>H*.74,RW=()=>Math.min(W*.44,H*.3);
 function P(x,z){const s=CB/Math.max(.08,z+CB);return [W/2+x*RW()*s,hor()+(base()-hor())*s,s];}
 const K=s=>s*RW()/150;
 
@@ -257,7 +257,7 @@ function update(dt){
   S.front=S.en.filter(e=>e.hp>0&&e.z-S.d<14).sort((a,b)=>a.z-b.z).slice(0,14);
 
   /* firing: visible bullets capped; each bullet carries the rest of the damage and pierces */
-  const inRoom=S.px<LANE+.02,per=inRoom?0:2.5*(1+.4*S.rate),mul=3*S.gun,rate=S.n*per,vis=Math.min(rate,VISCAP),dmg=vis>0?rate*mul/vis:0;
+  const inRoom=S.px<LANE+.02,per=inRoom?0:2.5*(1+.4*S.rate),mul=5*S.gun,rate=S.n*per,vis=Math.min(rate,VISCAP),dmg=vis>0?rate*mul/vis:0;
   S.fire=Math.min(S.fire+vis*dt,4);
   while(S.fire>=1&&sq.length){S.fire--;const s=sq[Math.floor(Math.random()*sq.length)];const b={x:S.px+s.x,z:S.d+s.z+.1,vx:(Math.random()-.5)*.1,dmg,life:BLIFE};
     if(S.front.length){const e=S.front[Math.floor(Math.random()*S.front.length)];b.vx=clamp((e.x-b.x)/(Math.max(.4,e.z-b.z)/BSPD),-3,3);}
