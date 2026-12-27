@@ -249,46 +249,66 @@ namespace DinoRush
 
         class Feeder : Base
         {
-            float roarCD;
-            public Feeder(EncounterDirector e, DinoActor a) : base(e, a) { t = Random.value * 6; }
+            float roarCD; readonly float homeHeading;
+            public Feeder(EncounterDirector e, DinoActor a, float homeHeading) : base(e, a) { t = Random.value * 6; this.homeHeading = homeHeading; }
             public override void Tick(float dt)
             {
                 t += dt; roarCD -= dt;
                 d.speed = 0;
                 float dist = Vector3.Distance(d.pos, E.Cam);
-                if (dist < 70 && roarCD < 0) { roarCD = 16; E.Roar(d); E.Say("티라노가 먹이를 뜯고 있다…"); }
+                // the rider is coming: stop eating, lift the head and follow them with body and eyes
+                bool watching = dist < 95;
+                if (dist < 70 && roarCD < 0) { roarCD = 16; E.Roar(d); E.Say("티라노가 먹이를 뜯다가 이쪽을 노려본다…"); }
                 float cyc = t % 7;
-                bool eating = cyc < 4.4f && roarCD < 13;
-                bool tearing = cyc >= 4.4f && cyc < 5.6f;
+                bool eating = !watching && cyc < 4.4f;
+                bool tearing = !watching && cyc >= 4.4f && cyc < 5.6f;
                 d.SetEat(eating);
-                d.bodyPitch = Mathf.Lerp(d.bodyPitch, eating ? 0.3f : 0.05f, dt * 2);
+                d.bodyPitch = Mathf.Lerp(d.bodyPitch, eating ? 0.3f : 0f, dt * 2);
                 d.extraYaw = tearing ? Mathf.Sin(t * 20) * 0.1f : 0;
+                float want = homeHeading;
+                if (watching)
+                {
+                    var to = E.Cam - d.pos;
+                    float toCam = Mathf.Atan2(to.x, to.z);
+                    want = homeHeading + Mathf.Clamp(Mathf.DeltaAngle(homeHeading * Mathf.Rad2Deg, toCam * Mathf.Rad2Deg), -80f, 80f) * Mathf.Deg2Rad;
+                }
+                d.heading = AngleLerp(d.heading, want, Mathf.Min(1, dt * 1.5f));
                 d.lookTarget = E.Cam; d.lookWeight = Mathf.MoveTowards(d.lookWeight, eating ? 0 : 1, dt * 2);
             }
         }
 
         void BuildFeeding()
         {
-            var food = OpenSpot(T.SOf("dropBottom") + 12, -34, 20);
-            WorldExtras.Clear(food, 14);
+            float sAt = T.SOf("dropBottom") + 12;
+            var food = OpenSpot(sAt, -34, 20);
+            WorldExtras.Clear(food, 18);
+            var trackPt = Beside(sAt, 0);
+            var away = food - trackPt; away.y = 0; away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
             var carcass = Add("trike");
             carcass.Place(food, 0.8f);
             carcass.frozen = true;
             carcass.transform.SetPositionAndRotation(food + Vector3.up * 0.85f, Quaternion.Euler(0, 46, 83));
+            // the mother stands BEHIND her kill (far side from the track), facing the track over it
             var rex = Add("rex");
-            var hp = OnGround(food + new Vector3(Mathf.Sin(2.7f) * 5, 0, Mathf.Cos(2.7f) * 5));
-            rex.Place(hp, Mathf.Atan2(food.x - hp.x, food.z - hp.z));
-            actors.Add(new Feeder(this, rex));
-            // juveniles play around their mother's kill
-            for (int i = 0; i < (lowQuality ? 1 : 2); i++)
+            float L = Slot("rex").length;
+            var hp = OnGround(food + away * (5f + L * 0.4f));
+            float hh = Mathf.Atan2(trackPt.x - hp.x, trackPt.z - hp.z);
+            rex.Place(hp, hh);
+            actors.Add(new Feeder(this, rex, hh));
+            // juveniles play on the near side of the kill, always opposite each other so they never overlap
+            var playC = food - away * 9f;   // clear of the carcass
+            int nJ = lowQuality ? 1 : 2;
+            for (int i = 0; i < nJ; i++)
             {
-                var j = Add("rex", 0.4f); j.Place(food + Vector3.right * 4, 0);
-                int idx = i; float jt = i * Mathf.PI;
+                var j = Add("rex", 0.4f);
+                float a0 = i * Mathf.PI;
+                j.Place(OnGround(playC + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * 4.5f), 0);
+                float jt = 0;
                 updaters.Add(dt =>
                 {
                     jt += dt;
-                    float a = jt * 0.9f + idx * Mathf.PI, r = 5 + Mathf.Sin(jt * 1.7f) * 1.5f;
-                    j.MoveToward(food + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), 5, dt, 6, 12);
+                    float a = jt * 0.6f + a0, r = 4.5f + Mathf.Sin(jt * 1.3f) * 0.8f;
+                    j.MoveToward(playC + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), 5, dt, 6, 12);
                 });
             }
             // compsognathus scavengers darting around the carcass
