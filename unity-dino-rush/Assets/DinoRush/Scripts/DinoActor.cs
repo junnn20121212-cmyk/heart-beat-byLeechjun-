@@ -38,6 +38,7 @@ namespace DinoRush
         // own rest pose (upright) instead of freezing a hunched walk frame
         Transform[] restBones; Vector3[] restPos; Quaternion[] restRot; float standW;   // real "Eat" animation already bends the body down
         readonly HashSet<string> paramNames = new HashSet<string>();
+        static readonly HashSet<string> logged = new HashSet<string>();
         Transform model;
         float bob, modelBaseY;
         Terrain terrain;
@@ -69,10 +70,12 @@ namespace DinoRush
             if (a.anim && a.anim.runtimeAnimatorController)
                 foreach (var p in a.anim.parameters) a.paramNames.Add(p.name);
             if (!a.headBone) a.headBone = FindBone(m.transform, new[] { "head", "Head", "HEAD", "skull", "Skull" });
-            a.jawBone = FindBone(m.transform, new[] { "jaw", "Jaw", "JAW", "mandible", "Mandible", "Mouth" });
+            a.jawBone = FindBone(m.transform, new[] { "jaw", "Jaw", "JAW", "mandible", "Mandible", "Mouth", "mouth", "Chin", "chin", "LowerLip", "lower_lip" });
             a.neckBone = FindBone(m.transform, new[] { "neck", "Neck", "NECK" });
             // the model faces the actor's forward here, so this is the snout direction in head-bone space
             if (a.headBone) { a.headFwdLocal = Quaternion.Inverse(a.headBone.rotation) * root.transform.forward; a.headRest = a.headBone.localRotation; }
+            if (a.anim && logged.Add(species))
+                Debug.Log($"[DinoRush] {species} 뼈 찾기 → 머리: {(a.headBone ? a.headBone.name : "없음")}, 목: {(a.neckBone ? a.neckBone.name : "없음")}, 턱: {(a.jawBone ? a.jawBone.name : "없음 (포효 때 입이 안 벌어짐)")}");
             if (a.neckBone) a.neckRest = a.neckBone.localRotation;
             if (a.jawBone) a.jawRest = a.jawBone.localRotation;
             if (a.anim && a.paramNames.Contains("WalkOnly"))
@@ -181,7 +184,7 @@ namespace DinoRush
         {
             if (frozen) return;
             float roarE = 0f, biteE = 0f;
-            if (roarT >= 0f) { roarT += Time.deltaTime; roarE = Env(roarT, 0.35f, 1.4f, 0.5f); if (roarT > 2.25f) roarT = -1f; }
+            if (roarT >= 0f) { roarT += Time.deltaTime; roarE = Env(roarT, 0.35f, 1.8f, 0.6f); if (roarT > 2.75f) roarT = -1f; }
             if (biteT >= 0f) { biteT += Time.deltaTime; biteE = Env(biteT, 0.12f, 0.08f, 0.35f); if (biteT > 0.55f) biteT = -1f; }
             // rear up a little while roaring, lunge down when biting
             // a real eating animation lowers the head itself: tilting the whole body on top of it
@@ -189,7 +192,7 @@ namespace DinoRush
             bool animEat = eatOn && anim && HasState(ref hasEatState, "Eat");
             eatBlend = Mathf.MoveTowards(eatBlend, animEat ? 1f : 0f, Time.deltaTime * 2f);
             float pitch = bodyPitch - Mathf.Max(0f, bodyPitch) * eatBlend;
-            float pitchDeg = pitch * Mathf.Rad2Deg - roarE * 6f + biteE * 5f;
+            float pitchDeg = pitch * Mathf.Rad2Deg - roarE * 9f + biteE * 5f;
             transform.SetPositionAndRotation(pos, Quaternion.Euler(pitchDeg, (heading + extraYaw) * Mathf.Rad2Deg, bodyRoll * Mathf.Rad2Deg));
             float animSpeed = speed / Mathf.Max(0.1f, scale);
             if (anim && paramNames.Contains("Speed")) anim.SetFloat("Speed", animSpeed);
@@ -253,7 +256,7 @@ namespace DinoRush
                 float shake = Mathf.Sin(Time.time * 38f) * roarE;
                 if (neckBone) neckBone.rotation = Quaternion.AngleAxis(-12f * roarE + 6f * biteE, right) * neckBone.rotation;
                 if (headBone) headBone.rotation = Quaternion.AngleAxis(-16f * roarE + 1.5f * shake + 8f * biteE, right) * headBone.rotation;
-                float open = 32f * roarE + 3f * shake + 28f * (biteT >= 0f && biteT < 0.18f ? biteE : 0f);
+                float open = 38f * roarE + 3f * shake + 28f * (biteT >= 0f && biteT < 0.18f ? biteE : 0f);
                 if (jawBone) jawBone.rotation = Quaternion.AngleAxis(open, right) * jawBone.rotation;
             }
         }
