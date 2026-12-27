@@ -234,6 +234,7 @@ namespace DinoRush
             }
         }
 
+        public bool HasModel => anim != null;
         public Vector3 HeadPos => headBone ? headBone.position : transform.position + transform.up * 3f * scale * (swim ? 0.2f : 1f) + transform.forward * 3f * scale;
     }
 }

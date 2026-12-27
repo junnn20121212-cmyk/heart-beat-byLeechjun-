@@ -130,6 +130,24 @@ namespace DinoRush
                 if (a.D.gameObject.activeSelf != near) a.D.gameObject.SetActive(near);
             }
             foreach (var u in updaters) u(dt);
+            RoarTestKey(cam);
+        }
+
+        // test key: T makes the nearest dinosaur (real models first) roar (handy to check a new model)
+        void RoarTestKey(Vector3 cam)
+        {
+            bool down = false;
+            try { down = Input.GetKeyDown(KeyCode.T); } catch { }
+            if (!down) return;
+            DinoActor best = null; float bd = float.MaxValue;
+            foreach (var a in actors)
+            {
+                var d = a.D;
+                if (!d || !d.gameObject.activeInHierarchy) continue;
+                float dd = (d.pos - cam).sqrMagnitude * (d.HasModel ? 1f : 100f);   // real models first
+                if (dd < bd) { bd = dd; best = d; }
+            }
+            if (best) { Roar(best); Say(best.species + " 포효! (T 키)"); }
         }
 
         // ---------------- scenario ----------------
