@@ -33,7 +33,10 @@ namespace DinoRush
         Quaternion headRest, neckRest, jawRest;
         float roarT = -1f, biteT = -1f;   // procedural roar / bite for models without those animations
         int hasRoarState = -1, hasAttackState = -1, hasEatState = -1;
-        bool eatOn; float eatBlend;   // real "Eat" animation already bends the body down
+        bool eatOn; float eatBlend;
+        // walk-only models have no idle clip: when standing, ease every bone back to the model's
+        // own rest pose (upright) instead of freezing a hunched walk frame
+        Transform[] restBones; Vector3[] restPos; Quaternion[] restRot; float standW;   // real "Eat" animation already bends the body down
         readonly HashSet<string> paramNames = new HashSet<string>();
         Transform model;
         float bob, modelBaseY;
@@ -72,6 +75,15 @@ namespace DinoRush
             if (a.headBone) { a.headFwdLocal = Quaternion.Inverse(a.headBone.rotation) * root.transform.forward; a.headRest = a.headBone.localRotation; }
             if (a.neckBone) a.neckRest = a.neckBone.localRotation;
             if (a.jawBone) a.jawRest = a.jawBone.localRotation;
+            if (a.anim && a.paramNames.Contains("WalkOnly"))
+            {
+                var all = a.anim.GetComponentsInChildren<Transform>();
+                var list = new List<Transform>();
+                foreach (var b in all) if (b != a.anim.transform && !b.GetComponent<Renderer>()) list.Add(b);
+                a.restBones = list.ToArray();
+                a.restPos = new Vector3[list.Count]; a.restRot = new Quaternion[list.Count];
+                for (int i = 0; i < list.Count; i++) { a.restPos[i] = list[i].localPosition; a.restRot[i] = list[i].localRotation; }
+            }
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             if (swim) a.SetBool("Swim", true);
             return a;
@@ -184,6 +196,18 @@ namespace DinoRush
             // walk-only models: play the walk cycle as fast as the animal moves (frozen pose when standing)
             if (anim && paramNames.Contains("WalkOnly"))
                 anim.speed = anim.GetCurrentAnimatorStateInfo(0).IsName("Move") ? Mathf.Clamp(animSpeed / 3f, 0f, 2.5f) : 1f;
+            if (restBones != null)
+            {
+                bool standing = animSpeed < 0.4f && !eatOn && anim.GetCurrentAnimatorStateInfo(0).IsName("Move");
+                standW = Mathf.MoveTowards(standW, standing ? 1f : 0f, Time.deltaTime * 2.5f);
+                if (standW > 0.001f)
+                    for (int i = 0; i < restBones.Length; i++)
+                    {
+                        var b = restBones[i]; if (!b) continue;
+                        b.localRotation = Quaternion.Slerp(b.localRotation, restRot[i], standW);
+                        b.localPosition = Vector3.Lerp(b.localPosition, restPos[i], standW);
+                    }
+            }
             if (model)
             {
                 float y = modelBaseY - crouch * 0.25f * scale;
