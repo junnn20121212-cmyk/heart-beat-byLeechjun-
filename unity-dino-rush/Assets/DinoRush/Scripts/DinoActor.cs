@@ -32,7 +32,8 @@ namespace DinoRush
         Vector3 headFwdLocal = Vector3.forward;
         Quaternion headRest, neckRest, jawRest;
         float roarT = -1f, biteT = -1f;   // procedural roar / bite for models without those animations
-        int hasRoarState = -1, hasAttackState = -1;
+        int hasRoarState = -1, hasAttackState = -1, hasEatState = -1;
+        bool eatOn; float eatBlend;   // real "Eat" animation already bends the body down
         readonly HashSet<string> paramNames = new HashSet<string>();
         Transform model;
         float bob, modelBaseY;
@@ -146,7 +147,7 @@ namespace DinoRush
             return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(e));
         }
         public void SetBool(string name, bool on) { if (anim && paramNames.Contains(name)) anim.SetBool(name, on); }
-        public void SetEat(bool on) => SetBool("Eat", on);
+        public void SetEat(bool on) { eatOn = on; SetBool("Eat", on); }
         public void SetTailSwing(bool on) => SetBool("TailSwing", on);
 
         public float Ground(Vector3 p) => terrain ? terrain.SampleHeight(p) + terrain.transform.position.y : 0f;
@@ -171,7 +172,12 @@ namespace DinoRush
             if (roarT >= 0f) { roarT += Time.deltaTime; roarE = Env(roarT, 0.35f, 1.4f, 0.5f); if (roarT > 2.25f) roarT = -1f; }
             if (biteT >= 0f) { biteT += Time.deltaTime; biteE = Env(biteT, 0.12f, 0.08f, 0.35f); if (biteT > 0.55f) biteT = -1f; }
             // rear up a little while roaring, lunge down when biting
-            float pitchDeg = bodyPitch * Mathf.Rad2Deg - roarE * 6f + biteE * 5f;
+            // a real eating animation lowers the head itself: tilting the whole body on top of it
+            // made the animal lie diagonally (tail in the air), so drop the nose-down tilt then
+            bool animEat = eatOn && anim && HasState(ref hasEatState, "Eat");
+            eatBlend = Mathf.MoveTowards(eatBlend, animEat ? 1f : 0f, Time.deltaTime * 2f);
+            float pitch = bodyPitch - Mathf.Max(0f, bodyPitch) * eatBlend;
+            float pitchDeg = pitch * Mathf.Rad2Deg - roarE * 6f + biteE * 5f;
             transform.SetPositionAndRotation(pos, Quaternion.Euler(pitchDeg, (heading + extraYaw) * Mathf.Rad2Deg, bodyRoll * Mathf.Rad2Deg));
             float animSpeed = speed / Mathf.Max(0.1f, scale);
             if (anim && paramNames.Contains("Speed")) anim.SetFloat("Speed", animSpeed);
