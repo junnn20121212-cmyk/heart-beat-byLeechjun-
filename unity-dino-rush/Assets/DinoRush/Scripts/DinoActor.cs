@@ -56,12 +56,14 @@ namespace DinoRush
             {
                 m = Instantiate(prefab, root.transform);
                 m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.Euler(0, yawOffsetDeg, 0); m.transform.localScale = Vector3.one;
-                var b = GetBounds(m);
-                float len = Mathf.Max(b.size.x, b.size.z, 0.01f);
-                m.transform.localScale = Vector3.one * (realLength * scale / len);
-                b = GetBounds(m);
+                // measure the real skinned shape (renderer bounds of skinned meshes are often loose,
+                // which left animals floating); cached per model so it is done once
+                var lb = ModelBounds(prefab, m, root.transform, yawOffsetDeg);
+                float len = Mathf.Max(lb.size.x, lb.size.z, 0.01f);
+                float k = realLength * scale / len;
+                m.transform.localScale = Vector3.one * k;
                 // walkers stand on the ground; swimmers are centred on their position
-                float y = swim ? -(b.center.y - root.transform.position.y) : -(b.min.y - root.transform.position.y);
+                float y = swim ? -lb.center.y * k : -lb.min.y * k;
                 m.transform.localPosition = new Vector3(0, y, 0);
             }
             else m = swim ? SwimPlaceholder(realLength * scale, realHeight * scale, placeholderColor, root.transform)
@@ -92,6 +94,49 @@ namespace DinoRush
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             if (swim) a.SetBool("Swim", true);
             return a;
+        }
+
+        static readonly Dictionary<(GameObject, float), Bounds> boundsCache = new Dictionary<(GameObject, float), Bounds>();
+
+        // bounds of the model in its parent's space at scale 1, from the actual (baked) vertices
+        static Bounds ModelBounds(GameObject prefab, GameObject m, Transform root, float yaw)
+        {
+            if (boundsCache.TryGetValue((prefab, yaw), out var cached)) return cached;
+            bool any = false; var b = new Bounds();
+            void Add(Vector3 world)
+            {
+                var p = root.InverseTransformPoint(world);
+                if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
+            }
+            try
+            {
+                foreach (var smr in m.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!smr.sharedMesh) continue;
+                    var baked = new Mesh();
+                    smr.BakeMesh(baked, true);
+                    // BakeMesh(useScale) already applied the renderer's scale: use position+rotation only
+                    var mtx = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                    foreach (var v in baked.vertices) Add(mtx.MultiplyPoint3x4(v));
+                    Destroy(baked);
+                }
+                foreach (var mf in m.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!mf.sharedMesh || !mf.GetComponent<MeshRenderer>()) continue;
+                    var mtx = mf.transform.localToWorldMatrix;
+                    if (mf.sharedMesh.isReadable) foreach (var v in mf.sharedMesh.vertices) Add(mtx.MultiplyPoint3x4(v));
+                    else { var rb = mf.GetComponent<MeshRenderer>().bounds; Add(rb.min); Add(rb.max); }
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[DinoRush] model size check failed, using renderer bounds: " + e.Message); any = false; }
+            if (!any)
+            {
+                var wb = GetBounds(m);
+                b = new Bounds(root.InverseTransformPoint(wb.center), Vector3.zero);
+                b.Encapsulate(root.InverseTransformPoint(wb.min)); b.Encapsulate(root.InverseTransformPoint(wb.max));
+            }
+            boundsCache[(prefab, yaw)] = b;
+            return b;
         }
 
         static Bounds GetBounds(GameObject go)
