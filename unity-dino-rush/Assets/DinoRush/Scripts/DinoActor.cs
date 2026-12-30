@@ -125,16 +125,21 @@ namespace DinoRush
                     if (!mf.sharedMesh || !mf.GetComponent<MeshRenderer>()) continue;
                     var mtx = mf.transform.localToWorldMatrix;
                     if (mf.sharedMesh.isReadable) foreach (var v in mf.sharedMesh.vertices) Add(mtx.MultiplyPoint3x4(v));
-                    else { var rb = mf.GetComponent<MeshRenderer>().bounds; Add(rb.min); Add(rb.max); }
+                    else { var mrb = mf.GetComponent<MeshRenderer>().bounds; Add(mrb.min); Add(mrb.max); }
                 }
             }
             catch (System.Exception e) { Debug.LogWarning("[DinoRush] model size check failed, using renderer bounds: " + e.Message); any = false; }
-            if (!any)
-            {
-                var wb = GetBounds(m);
-                b = new Bounds(root.InverseTransformPoint(wb.center), Vector3.zero);
-                b.Encapsulate(root.InverseTransformPoint(wb.min)); b.Encapsulate(root.InverseTransformPoint(wb.max));
-            }
+            // the old renderer-bounds box: always valid (maybe a bit loose)
+            var wb = GetBounds(m);
+            var rb = new Bounds(root.InverseTransformPoint(wb.center), Vector3.zero);
+            rb.Encapsulate(root.InverseTransformPoint(wb.min)); rb.Encapsulate(root.InverseTransformPoint(wb.max));
+            // only trust the measured shape if it sits inside that box and is not absurdly small
+            bool ok = any && b.size.y > 0.001f
+                      && Mathf.Max(b.size.x, b.size.z) > 0.25f * Mathf.Max(rb.size.x, rb.size.z)
+                      && rb.Contains(b.center)
+                      && b.min.y >= rb.min.y - 0.05f * rb.size.y;
+            Debug.Log($"[DinoRush] {prefab.name} 크기 측정: 상자 {rb.size} / 실제 {(any ? b.size.ToString() : "없음")} → {(ok ? "실제 모양 사용" : "상자 사용")}");
+            if (!ok) b = rb;
             boundsCache[(prefab, yaw)] = b;
             return b;
         }
