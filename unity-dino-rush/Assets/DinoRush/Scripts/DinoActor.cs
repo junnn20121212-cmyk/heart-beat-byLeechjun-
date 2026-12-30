@@ -191,7 +191,9 @@ namespace DinoRush
             // rear up a little while roaring, lunge down when biting
             // a real eating animation lowers the head itself: tilting the whole body on top of it
             // made the animal lie diagonally (tail in the air), so drop the nose-down tilt then
-            bool animEat = eatOn && anim && HasState(ref hasEatState, "Eat");
+            // rigged models never tip the whole body nose-down to "eat": with an Eat clip the clip does
+            // it, without one the animal just stands upright (tipping looked like bowing)
+            bool animEat = eatOn && anim;
             eatBlend = Mathf.MoveTowards(eatBlend, animEat ? 1f : 0f, Time.deltaTime * 2f);
             float pitch = bodyPitch - Mathf.Max(0f, bodyPitch) * eatBlend;
             float pitchDeg = pitch * Mathf.Rad2Deg - roarE * 9f + biteE * 5f;
@@ -208,7 +210,7 @@ namespace DinoRush
             }
             else if (restBones != null)
             {
-                bool standing = animSpeed < 0.4f && !eatOn && anim.GetCurrentAnimatorStateInfo(0).IsName("Move");
+                bool standing = animSpeed < 0.4f && !(eatOn && HasState(ref hasEatState, "Eat")) && anim.GetCurrentAnimatorStateInfo(0).IsName("Move");
                 standW = Mathf.MoveTowards(standW, standing ? 1f : 0f, Time.deltaTime * 2.5f);
                 if (standW > 0.001f)
                     for (int i = 0; i < restBones.Length; i++)
@@ -247,6 +249,10 @@ namespace DinoRush
             if (headBone && lookTarget.HasValue && lookWeight > 0.01f)
             {
                 Vector3 to = lookTarget.Value - headBone.position;
+                // tall animals looking at a low rider: keep the gaze nearly level, never a deep bow
+                float hd = new Vector2(to.x, to.z).magnitude;
+                float elev = Mathf.Clamp(Mathf.Atan2(to.y, Mathf.Max(hd, 0.01f)) * Mathf.Rad2Deg, -8f, 20f);
+                to = new Vector3(to.x, Mathf.Tan(elev * Mathf.Deg2Rad) * hd, to.z);
                 if (Vector3.Angle(transform.forward, to) < 100)
                 {
                     // turn at most 35°, shared between neck and head so the head never looks broken off
