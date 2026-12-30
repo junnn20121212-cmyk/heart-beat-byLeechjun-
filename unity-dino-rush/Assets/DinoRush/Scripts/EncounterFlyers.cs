@@ -19,6 +19,20 @@ namespace DinoRush
             {
                 var m = Instantiate(prefab, root.transform);
                 p.wingL = FindChild(m.transform, "WingL"); p.wingR = FindChild(m.transform, "WingR");
+                // downloaded models come in any size: fit the wingspan, centre the body on the actor
+                var dir = (parent ? parent.GetComponentInParent<EncounterDirector>() : null) ?? Object.FindFirstObjectByType<EncounterDirector>();
+                float span = dir ? dir.pteroWingspan : 7f, yaw = dir ? dir.pteroYawOffset : 0f;
+                m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.Euler(0, yaw, 0); m.transform.localScale = Vector3.one;
+                var rs = m.GetComponentsInChildren<Renderer>();
+                if (rs.Length > 0)
+                {
+                    var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                    var lmin = root.transform.InverseTransformPoint(b.min); var lmax = root.transform.InverseTransformPoint(b.max);
+                    var size = lmax - lmin; var centre = (lmin + lmax) * 0.5f;
+                    float k = span / Mathf.Max(0.01f, Mathf.Max(Mathf.Abs(size.x), Mathf.Abs(size.z)));
+                    m.transform.localScale = Vector3.one * k;
+                    m.transform.localPosition = -centre * k;
+                }
             }
             else
             {

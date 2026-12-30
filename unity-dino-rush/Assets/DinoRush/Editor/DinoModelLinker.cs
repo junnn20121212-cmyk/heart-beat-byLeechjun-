@@ -370,7 +370,7 @@ namespace DinoRush.EditorTools
             else
             {
                 Undo.RecordObject(dir, "공룡 모델 연결");
-                if (species == "ptero") dir.pteroPrefab = prefab;
+                if (species == "ptero") { dir.pteroPrefab = prefab; dir.pteroYawOffset = YawValues[yawIndex]; }
                 else
                 {
                     var slot = dir.species.FirstOrDefault(s => s.name == species);

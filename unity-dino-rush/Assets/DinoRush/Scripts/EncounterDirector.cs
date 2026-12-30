@@ -34,6 +34,9 @@ namespace DinoRush
         public bool lowQuality = false;
         [Tooltip("Optional pteranodon model (flapping is done by rotating children named 'WingL'/'WingR' if present)")]
         public GameObject pteroPrefab;
+        [Tooltip("Pteranodon model: wingspan in metres it is scaled to, and turn if it does not face forward")]
+        public float pteroWingspan = 7f;
+        public float pteroYawOffset = 0f;
 
         public List<SpeciesSlot> species = new List<SpeciesSlot>
         {
