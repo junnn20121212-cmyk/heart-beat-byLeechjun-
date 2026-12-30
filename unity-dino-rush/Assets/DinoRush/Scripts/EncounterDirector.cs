@@ -56,6 +56,8 @@ namespace DinoRush
 
         public interface IBehaviour { DinoActor D { get; } void Tick(float dt); }
         readonly List<IBehaviour> actors = new List<IBehaviour>();
+        // free-roaming animals (herds, grazers) that must not walk through each other
+        readonly List<DinoActor> crowd = new List<DinoActor>();
         readonly List<Action<float>> updaters = new List<Action<float>>();
         readonly HashSet<DinoActor> keepActive = new HashSet<DinoActor>();
         TrackData T => ride.Track;
@@ -135,7 +137,34 @@ namespace DinoRush
                 if (a.D.gameObject.activeSelf != near) a.D.gameObject.SetActive(near);
             }
             foreach (var u in updaters) u(dt);
+            Separate(cam);
             RoarTestKey(cam);
+        }
+
+        // push overlapping animals apart (bodies treated as circles ~60% of their length across)
+        void Separate(Vector3 cam)
+        {
+            for (int i = 0; i < crowd.Count; i++)
+            {
+                var a = crowd[i];
+                if (!a.gameObject.activeSelf || a.frozen) continue;
+                for (int j = i + 1; j < crowd.Count; j++)
+                {
+                    var b = crowd[j];
+                    if (!b.gameObject.activeSelf || b.frozen || a.swim != b.swim) continue;
+                    float min = 0.3f * (a.length + b.length);
+                    float dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz;
+                    if (d2 >= min * min) continue;
+                    float d = Mathf.Sqrt(d2);
+                    if (d < 0.01f) { dx = 1; dz = 0; d = 1; }
+                    float push = (min - Mathf.Sqrt(d2)) * 0.5f;
+                    // the smaller animal gives way more
+                    float wa = b.length / (a.length + b.length), wb = 1 - wa;
+                    Vector3 n = new Vector3(dx / d, 0, dz / d);
+                    a.pos -= n * push * 2 * wa; b.pos += n * push * 2 * wb;
+                    if (!a.swim) { a.pos.y = Ground(a.pos); b.pos.y = Ground(b.pos); }
+                }
+            }
         }
 
         // test key: T makes the nearest dinosaur (real models first) roar (handy to check a new model)
@@ -209,6 +238,7 @@ namespace DinoRush
         {
             var d = Add(sp, scale);
             d.Place(OnGround(new Vector3(x, 0, z)), UnityEngine.Random.value * 6);
+            crowd.Add(d);
             actors.Add(new Grazer(this, d, new Vector3(x, 0, z), radius, spd, drink));
         }
 

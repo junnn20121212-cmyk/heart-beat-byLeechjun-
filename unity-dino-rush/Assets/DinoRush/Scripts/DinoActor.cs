@@ -25,6 +25,7 @@ namespace DinoRush
         public float extraYaw;       // head shake / dazed wobble
         public float crouch;         // 0..1 lowers the body (resting)
         public bool frozen;          // carcasses: keep the pose given by the director
+        public float length;         // nose-to-tail in metres after scaling (for spacing)
         public float neckLift;       // degrees, raises the neck (per species, from the director)
         public bool restPoseWhenStanding = true;
 
@@ -50,7 +51,7 @@ namespace DinoRush
             var root = new GameObject(species);
             if (parent) root.transform.SetParent(parent, false);
             var a = root.AddComponent<DinoActor>();
-            a.species = species; a.scale = scale; a.terrain = terrain; a.swim = swim;
+            a.species = species; a.scale = scale; a.terrain = terrain; a.swim = swim; a.length = realLength * scale;
             GameObject m;
             if (prefab)
             {

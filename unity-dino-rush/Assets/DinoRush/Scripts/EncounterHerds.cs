@@ -180,7 +180,9 @@ namespace DinoRush
                 bool juv = i >= nA;
                 var d = Add(key, juv ? 0.38f + Random.value * 0.12f : 0.88f + Random.value * 0.2f);
                 float ang = (float)i / total * Mathf.PI * 2, r = juv ? 2.5f : (habit == "ring" ? 7.5f : 6 + Random.value * 5);
+                r = Mathf.Max(r, juv ? 0 : d.length * 0.45f * total / Mathf.PI);   // big animals start spread out
                 d.Place(OnGround(c + new Vector3(Mathf.Cos(ang) * r, 0, Mathf.Sin(ang) * r)), Random.value * 6);
+                crowd.Add(d);
                 var m = new Member { d = d, juv = juv, i = i, mom = juv ? G.members[(i - nA) % nA].d : null };
                 G.members.Add(m);
                 actors.Add(new HerdMember(this, G, m));
@@ -208,8 +210,9 @@ namespace DinoRush
                         float u = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * G.u);
                         var dir = G.B - G.A; dir.y = 0; dir.Normalize();
                         float back = Mathf.Sin(Mathf.PI * G.u) >= 0 ? 1 : -1;
-                        if (m.juv) d.MoveToward(m.mom.pos + new Vector3(-dir.z, 0, dir.x) * 4.5f, 2.6f, dt, 2, 2);
-                        else d.MoveToward(Vector3.Lerp(G.A, G.B, u) - dir * back * m.i * 15, browse ? 0 : 1.9f, dt, 1, 1);
+                        // calves walk beside (not inside) their mother; adults keep a body length apart
+                        if (m.juv) d.MoveToward(m.mom.pos + new Vector3(-dir.z, 0, dir.x) * Mathf.Max(4.5f, 0.3f * (m.mom.length + d.length) + 1f), 2.6f, dt, 2, 2);
+                        else d.MoveToward(Vector3.Lerp(G.A, G.B, u) - dir * back * m.i * Mathf.Max(15f, d.length * 1.2f), browse ? 0 : 1.9f, dt, 1, 1);
                         // adults raise their heads into the canopy, calves graze
                         d.SetEat(browse && d.speed < 0.3f);
                         d.bodyPitch = Mathf.Lerp(d.bodyPitch, browse && !m.juv ? -0.06f : 0, dt);
