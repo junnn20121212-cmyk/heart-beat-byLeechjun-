@@ -25,6 +25,8 @@ namespace DinoRush
         public float extraYaw;       // head shake / dazed wobble
         public float crouch;         // 0..1 lowers the body (resting)
         public bool frozen;          // carcasses: keep the pose given by the director
+        public float neckLift;       // degrees, raises the neck (per species, from the director)
+        public bool restPoseWhenStanding = true;
 
         Animator anim;
         Transform jawBone, neckBone;
@@ -199,7 +201,12 @@ namespace DinoRush
             // walk-only models: play the walk cycle as fast as the animal moves (frozen pose when standing)
             if (anim && paramNames.Contains("WalkOnly"))
                 anim.speed = anim.GetCurrentAnimatorStateInfo(0).IsName("Move") ? Mathf.Clamp(animSpeed / 3f, 0f, 2.5f) : 1f;
-            if (restBones != null)
+            if (restBones != null && !restPoseWhenStanding)
+            {
+                // keep the walk cycle alive but slow instead of the rest pose
+                if (anim.GetCurrentAnimatorStateInfo(0).IsName("Move")) anim.speed = Mathf.Max(anim.speed, 0.15f);
+            }
+            else if (restBones != null)
             {
                 bool standing = animSpeed < 0.4f && !eatOn && anim.GetCurrentAnimatorStateInfo(0).IsName("Move");
                 standW = Mathf.MoveTowards(standW, standing ? 1f : 0f, Time.deltaTime * 2.5f);
@@ -229,6 +236,13 @@ namespace DinoRush
                 if (headBone) headBone.localRotation = headRest;
                 if (neckBone) neckBone.localRotation = neckRest;
                 if (jawBone) jawBone.localRotation = jawRest;
+            }
+            if (Mathf.Abs(neckLift) > 0.01f && neckBone)
+            {
+                // lift the neck, tip the head back down so it stays roughly level
+                Vector3 r = transform.right;
+                neckBone.rotation = Quaternion.AngleAxis(-neckLift, r) * neckBone.rotation;
+                if (headBone && headBone != neckBone) headBone.rotation = Quaternion.AngleAxis(neckLift * 0.6f, r) * headBone.rotation;
             }
             if (headBone && lookTarget.HasValue && lookWeight > 0.01f)
             {

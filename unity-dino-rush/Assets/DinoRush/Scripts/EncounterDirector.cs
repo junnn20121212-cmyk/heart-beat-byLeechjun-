@@ -18,6 +18,10 @@ namespace DinoRush
         public bool swim;
         public Color placeholderColor = new Color(0.45f, 0.42f, 0.3f);
         public float roarPitch = 1, roarSize = 1;
+        [Tooltip("Raise the neck by this many degrees (e.g. 30 for a brachiosaur model whose neck sticks straight forward)")]
+        public float neckLift = 0;
+        [Tooltip("Walk-only models: stand in the model's own rest pose when not moving. Untick if that pose looks wrong (then the walk cycle just plays very slowly)")]
+        public bool restPoseWhenStanding = true;
         public SpeciesSlot() { }
         public SpeciesSlot(string n, float l, float h, Color c, float rp = 1, float rs = 1, bool sw = false) { name = n; length = l; height = h; placeholderColor = c; roarPitch = rp; roarSize = rs; swim = sw; }
     }
@@ -75,6 +79,7 @@ namespace DinoRush
             var sl = Slot(sp);
             var a = DinoActor.Spawn(sp, sl.prefab, sl.length, sl.height, sl.placeholderColor, scale, terrain, transform, sl.yawOffset, sl.swim);
             a.roarPitch = sl.roarPitch; a.roarSize = sl.roarSize;
+            a.neckLift = sl.neckLift; a.restPoseWhenStanding = sl.restPoseWhenStanding;
             return a;
         }
 
