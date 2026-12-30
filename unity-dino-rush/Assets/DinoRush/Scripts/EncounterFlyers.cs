@@ -9,6 +9,8 @@ namespace DinoRush
     {
         Transform wingL, wingR;
         float t;
+        // downloaded models: their own wing bones, flapped by code unless the model's animation already does it
+        Transform boneL, boneR; Quaternion startL, startR, refL, refR; float maxSelf, watchT = -1f, amt = 0.6f; bool selfFlaps, animated;
 
         public static PteroActor Spawn(GameObject prefab, Transform parent, float scale)
         {
@@ -33,6 +35,7 @@ namespace DinoRush
                     m.transform.localScale = Vector3.one * k;
                     m.transform.localPosition = -centre * k;
                 }
+                if (!p.wingL) p.FindWingBones(m.transform, root.transform);
             }
             else
             {
@@ -63,10 +66,60 @@ namespace DinoRush
 
         public void Flap(float dt, float amount)
         {
-            t += dt;
+            t += dt; amt = amount;
             float a = (Mathf.Sin(t * 3.2f) * 0.45f * amount + 0.15f) * Mathf.Rad2Deg;
             if (wingL) wingL.localRotation = Quaternion.Euler(0, 0, -a);
             if (wingR) wingR.localRotation = Quaternion.Euler(0, 0, a);
+        }
+
+        // the shallowest bone on each side whose name says wing/arm/shoulder
+        void FindWingBones(Transform model, Transform root)
+        {
+            Transform bestL = null, bestR = null; int dL = 999, dR = 999;
+            void Walk(Transform tr, int depth)
+            {
+                string n = tr.name.ToLowerInvariant();
+                if (!n.Contains("armature") && (n.Contains("wing") || n.Contains("arm") || n.Contains("shoulder") || n.Contains("humer") || n.Contains("clav")) && !tr.GetComponent<Renderer>())
+                {
+                    float x = root.InverseTransformPoint(tr.position).x;
+                    bool left = n.Contains("left") || n.EndsWith("_l") || n.EndsWith(".l") || n.Contains("_l_") || n.Contains(".l_") || n.EndsWith("l") && x < 0;
+                    bool right = n.Contains("right") || n.EndsWith("_r") || n.EndsWith(".r") || n.Contains("_r_") || n.Contains(".r_") || n.EndsWith("r") && x > 0;
+                    if (!left && !right) { left = x < -0.01f; right = x > 0.01f; }
+                    if (left && depth < dL) { bestL = tr; dL = depth; }
+                    else if (right && depth < dR) { bestR = tr; dR = depth; }
+                }
+                foreach (Transform c in tr) Walk(c, depth + 1);
+            }
+            Walk(model, 0);
+            boneL = bestL; boneR = bestR;
+            var an = model.GetComponentInChildren<Animator>();
+            animated = an && an.runtimeAnimatorController;
+            if (boneL) startL = boneL.localRotation;
+            if (boneR) startR = boneR.localRotation;
+            if (boneL || boneR) Debug.Log($"[DinoRush] 프테라 날개 뼈: 왼쪽 {(boneL ? boneL.name : "없음")}, 오른쪽 {(boneR ? boneR.name : "없음")}");
+            else Debug.Log("[DinoRush] 프테라 날개 뼈를 못 찾았어요 (모델 자체 동작만 사용)");
+        }
+
+        void LateUpdate()
+        {
+            if (!boneL && !boneR) return;
+            // first ~1.5 s: watch whether the model's own animation moves the wings
+            if (animated && watchT < 1.5f)
+            {
+                if (watchT < 0f) { watchT = 0f; if (boneL) refL = boneL.localRotation; if (boneR) refR = boneR.localRotation; return; }
+                watchT += Time.deltaTime;
+                if (boneL) maxSelf = Mathf.Max(maxSelf, Quaternion.Angle(refL, boneL.localRotation));
+                if (boneR) maxSelf = Mathf.Max(maxSelf, Quaternion.Angle(refR, boneR.localRotation));
+                if (watchT >= 1.5f) selfFlaps = maxSelf > 8f;
+                return;
+            }
+            if (selfFlaps) return;
+            float a = (Mathf.Sin(t * 3.2f) * 0.45f * amt + 0.1f) * Mathf.Rad2Deg;
+            Vector3 fwd = transform.forward;
+            // an animator rewrites the pose every frame; without one, start from the rest pose
+            if (!animated) { if (boneL) boneL.localRotation = startL; if (boneR) boneR.localRotation = startR; }
+            if (boneL) boneL.rotation = Quaternion.AngleAxis(-a, fwd) * boneL.rotation;
+            if (boneR) boneR.rotation = Quaternion.AngleAxis(a, fwd) * boneR.rotation;
         }
     }
 
