@@ -38,6 +38,7 @@ namespace DinoRush
 
         public TrackData Track { get; private set; }
         public float S { get; private set; }
+        public bool Riding => state == "ride";
         public float Speed { get; private set; }
         public Vector3 HeadPos => head ? head.position : transform.position;
         public Vector3 Forward { get; private set; } = Vector3.forward;
