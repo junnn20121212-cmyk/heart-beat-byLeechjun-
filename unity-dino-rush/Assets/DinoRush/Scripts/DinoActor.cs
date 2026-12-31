@@ -40,6 +40,10 @@ namespace DinoRush
         bool eatOn; float eatBlend;
         // walk-only models have no idle clip: when standing, ease every bone back to the model's
         // own rest pose (upright) instead of freezing a hunched walk frame
+        // what the code added to neck/head/jaw last frame. Bones the animation clip does not drive are
+        // never reset by the Animator, so without undoing, the turn piled up every frame (twisted necks)
+        readonly Quaternion[] fxPre = new Quaternion[3], fxWrote = new Quaternion[3]; bool fxValid;
+        Transform FxBone(int i) => i == 0 ? neckBone : i == 1 ? headBone : jawBone;
         Transform[] restBones; Vector3[] restPos; Quaternion[] restRot; float standW;   // real "Eat" animation already bends the body down
         readonly HashSet<string> paramNames = new HashSet<string>();
         static readonly HashSet<string> logged = new HashSet<string>();
@@ -255,6 +259,8 @@ namespace DinoRush
             // walk-only models: play the walk cycle as fast as the animal moves (frozen pose when standing)
             if (anim && paramNames.Contains("WalkOnly"))
                 anim.speed = anim.GetCurrentAnimatorStateInfo(0).IsName("Move") ? Mathf.Clamp(animSpeed / 3f, 0f, 2.5f) : 1f;
+            if (anim && fxValid)
+                for (int i = 0; i < 3; i++) { var fb = FxBone(i); if (fb && fb.localRotation == fxWrote[i]) fb.localRotation = fxPre[i]; }
             if (restBones != null && !restPoseWhenStanding)
             {
                 // keep the walk cycle alive but slow instead of the rest pose
@@ -291,6 +297,7 @@ namespace DinoRush
                 if (neckBone) neckBone.localRotation = neckRest;
                 if (jawBone) jawBone.localRotation = jawRest;
             }
+            for (int i = 0; i < 3; i++) { var fb = FxBone(i); if (fb) fxPre[i] = fb.localRotation; }
             if (Mathf.Abs(neckLift) > 0.01f && neckBone)
             {
                 // lift the neck, tip the head back down so it stays roughly level
@@ -331,6 +338,8 @@ namespace DinoRush
                 float open = 38f * roarE + 3f * shake + 28f * (biteT >= 0f && biteT < 0.18f ? biteE : 0f);
                 if (jawBone) jawBone.rotation = Quaternion.AngleAxis(open, right) * jawBone.rotation;
             }
+            for (int i = 0; i < 3; i++) { var fb = FxBone(i); if (fb) fxWrote[i] = fb.localRotation; }
+            fxValid = true;
         }
 
         public bool HasModel => anim != null;
