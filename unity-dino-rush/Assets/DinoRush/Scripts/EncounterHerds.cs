@@ -11,11 +11,16 @@ namespace DinoRush
         void BuildNewcomers()
         {
             float S(string n) => T.SOf(n);
-            // Dilophosaurus in the middle of the helix
+            // Dilophosaurus on the inside of the helix exit, close to the rails so you can see it spit
             {
-                var d = Add("dilo", 1.4f);
-                d.Place(OnGround(new Vector3(-132, 0, -172)), 0);
+                var d = Add("dilo", 1.6f);
+                float sAt = S("helixOut") - 12;
+                var sm = T.Sample(sAt);
+                var inner = new Vector3(-132, 0, -172) - sm.p; inner.y = 0;
+                float side = Vector3.Dot(inner, sm.r) >= 0 ? 1f : -1f;
+                d.Place(Beside(sAt, side * 11f), 0);
                 actors.Add(new Spitter(this, d, S("helix0") - 20, S("helixOut") + 10));
+                Cue(S("helix0") - 10, S("helixOut") + 6, () => Vector3.Distance(d.transform.position, Cam) < 75f ? d : null, 150f);
             }
             // Pachycephalosaurus pair butting heads + one that rams the cart on the brake run
             {
@@ -28,7 +33,7 @@ namespace DinoRush
 
         class Spitter : Base
         {
-            readonly float s0, s1; float spitT = 2.5f; int spits;
+            readonly float s0, s1; float spitT = 1.6f; int spits; bool displayed;
             readonly List<(Transform m, Vector3 from, float t)> blobs = new List<(Transform, Vector3, float)>();
             Material blobMat;
             public Spitter(EncounterDirector e, DinoActor a, float s0, float s1) : base(e, a) { this.s0 = s0; this.s1 = s1; }
@@ -56,15 +61,17 @@ namespace DinoRush
                         if (spits == 1) E.Say("으악! 끈적한 독침!");
                     }
                 }
-                if (!inWin) { spits = 0; spitT = 2.5f; return; }
+                if (!inWin) { spits = 0; spitT = 1.6f; displayed = false; return; }
+                // frill out and a hiss before the first spit, so you notice it
+                if (!displayed && dist < 60) { displayed = true; E.Roar(d, 1.5f); E.Say("딜로포사우루스가 목도리를 펼친다…!"); }
                 spitT -= dt;
-                if (spitT < 0 && spits < 3 && dist < 45)
+                if (spitT < 0 && spits < 3 && dist < 50)
                 {
-                    spits++; spitT = 3 + Random.value * 1.5f;
+                    spits++; spitT = 2.4f + Random.value * 1.2f;
                     d.Trigger("Spit"); d.Trigger("Attack");
                     if (E.audioDir) E.audioDir.Screech(d.HeadPos, 1.6f);
                     if (!blobMat) blobMat = MatUtil.Emissive(new Color(0.6f, 0.88f, 0.16f), new Color(0.2f, 0.35f, 0.03f), 1f);
-                    var g = MatUtil.Prim(PrimitiveType.Sphere, null, d.HeadPos, Vector3.one * 0.18f, blobMat);
+                    var g = MatUtil.Prim(PrimitiveType.Sphere, null, d.HeadPos, Vector3.one * 0.35f, blobMat);
                     blobs.Add((g.transform, d.HeadPos, 0f));
                     if (spits == 1) E.Say("딜로포사우루스가 독침을 뱉는다!");
                 }

@@ -17,6 +17,10 @@ namespace DinoRush
         RideController ride;
         readonly List<Component> targets = new List<Component>();
         readonly HashSet<string> seen = new HashSet<string>(), allSpecies = new HashSet<string>();
+        // scripted moments the director wants the PC auto view to watch (they win over the "each species once" rule)
+        public struct AutoCue { public System.Func<bool> active; public System.Func<Component> pick; public float maxAngle; }
+        public static readonly List<AutoCue> Cues = new List<AutoCue>();
+        bool cueMode;
         Component target; float shotAt, holdT, scanT, manualT, yawVel, pitchVel; int shots; string shotDir;
         Quaternion offset = Quaternion.identity;
         float yaw, pitch, lastTap;
@@ -107,12 +111,22 @@ namespace DinoRush
                 foreach (var p in FindObjectsByType<PteroActor>(FindObjectsSortMode.None)) { targets.Add(p); allSpecies.Add("ptero"); }
             }
             var eye = transform.position;
-            // each kind of animal is shown once: only species not seen yet are candidates,
+            // 1) scripted moments first (T-Rex roaring at you, raptors chasing from behind, ...)
+            Component cue = null;
+            foreach (var c in Cues)
+            {
+                if (c.active == null || !c.active()) continue;
+                var p = c.pick != null ? c.pick() : null;
+                if (Alive(p) && !Behind(par, eye, p, c.maxAngle)) { cue = p; break; }
+            }
+            if (cue) { if (cue != target) { target = cue; holdT = 0; shotAt = 99f; } cueMode = true; }
+            else if (cueMode) { cueMode = false; target = null; }
+            // 2) each kind of animal is shown once: only species not seen yet are candidates,
             // otherwise the head simply looks ahead along the ride
-            if (target && (!Alive(target) || Vector3.Distance(eye, AimPoint(target)) > autoRange * 1.1f || holdT > 4.5f ||
+            if (!cueMode && target && (!Alive(target) || Vector3.Distance(eye, AimPoint(target)) > autoRange * 1.1f || holdT > 4.5f ||
                            (seen.Contains(SpeciesOf(target)) && holdT > shotAt + 1.2f) || Behind(par, eye, target, 135f)))
                 target = null;
-            if (!target)
+            if (!target && !cueMode)
             {
                 Component best = null; float bestScore = float.MaxValue;
                 foreach (var c in targets)

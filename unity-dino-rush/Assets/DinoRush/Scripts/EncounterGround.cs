@@ -39,7 +39,7 @@ namespace DinoRush
         class Ambusher : Base
         {
             readonly float sAt, lat, roarAt, chaseSecs, chaseSpeed; readonly bool big; readonly string msg;
-            Vector3 home; float homeHeading; string state = "wait"; bool roared, roar2;
+            Vector3 home; float homeHeading; string state = "wait"; bool roared, roar2, faceRoar, chaseRoar;
             public Ambusher(EncounterDirector e, DinoActor a, float sAt, float lat, float roarAt, float chaseSecs, float chaseSpeed, bool big, string msg) : base(e, a)
             {
                 this.sAt = sAt; this.lat = lat; this.roarAt = roarAt; this.chaseSecs = chaseSecs; this.chaseSpeed = chaseSpeed; this.big = big; this.msg = msg;
@@ -47,6 +47,7 @@ namespace DinoRush
                 var aim = e.Beside(sAt - 7, 0);
                 homeHeading = Mathf.Atan2(aim.x - home.x, aim.z - home.z);
                 d.Place(home, homeHeading);
+                e.Cue(sAt - 75, sAt + 3, () => d, 160f);   // PC auto view: look it in the eye
             }
             public override void Tick(float dt)
             {
@@ -55,10 +56,23 @@ namespace DinoRush
                 {
                     d.speed = 0;
                     d.lookTarget = E.Cam; d.lookWeight = Mathf.MoveTowards(d.lookWeight, ds < 160 && ds > -5 ? 1 : 0, dt * 0.8f);
-                    if (!roared && ds < roarAt && ds > 0) { roared = true; E.Roar(d); E.ride.Shake(0.25f); E.Say(msg); }
-                    if (ds < 26 && ds > -2)
+                    // turn the whole body toward the rider as the cart comes (not just the head)
+                    if (ds < 100 && ds > -5)
                     {
-                        float k = Mathf.Clamp01(1 - ds / 26);
+                        float want = Mathf.Atan2(E.Cam.x - d.pos.x, E.Cam.z - d.pos.z);
+                        float dh = Mathf.Clamp(Mathf.DeltaAngle(homeHeading * Mathf.Rad2Deg, want * Mathf.Rad2Deg), -75f, 75f) * Mathf.Deg2Rad;
+                        d.heading = AngleLerp(d.heading, homeHeading + dh, Mathf.Min(1, dt * 2.5f));
+                    }
+                    if (!roared && ds < roarAt && ds > 0) { roared = true; E.Roar(d); E.ride.Shake(0.25f); E.Say(msg); }
+                    // the big one: stares straight at you and roars from close up
+                    if (!faceRoar && ds < 55 && ds > 14)
+                    {
+                        faceRoar = true; E.Roar(d, 0.95f); E.ride.Shake(0.6f); Haptics.Buzz(new long[] { 0, 120, 60, 200 });
+                        if (E.audioDir) E.audioDir.Thump(d.pos, 0.8f);
+                    }
+                    if (ds < 12 && ds > -2)
+                    {
+                        float k = Mathf.Clamp01(1 - ds / 12);
                         var toTrack = E.Beside(sAt, 0) - home; toTrack.y = 0;
                         d.pos = E.OnGround(home + toTrack.normalized * 1.6f * k * sc);
                         d.bodyPitch = 0.12f * k;
@@ -72,6 +86,7 @@ namespace DinoRush
                     var target = E.Beside(E.ride.S - 9 * sc, Mathf.Sign(lat) * (6 + 2 * sc));
                     d.MoveToward(target, chaseSpeed * sc, dt, 3, 9);
                     d.lookTarget = E.Cam; d.lookWeight = 1;
+                    if (!chaseRoar && t > 1.4f) { chaseRoar = true; E.Roar(d, 1.05f); E.ride.Shake(0.3f); }
                     if (t > chaseSecs || Vector3.Distance(d.pos, E.Cam) > 55) { state = "stop"; t = 0; }
                 }
                 else if (state == "stop")
@@ -84,7 +99,7 @@ namespace DinoRush
                 }
                 else if (state == "home")
                 {
-                    if (Mathf.Abs(ds) > 200) { d.Place(home, homeHeading); d.speed = 0; state = "wait"; roared = roar2 = false; d.lookWeight = 0; }
+                    if (Mathf.Abs(ds) > 200) { d.Place(home, homeHeading); d.speed = 0; state = "wait"; roared = roar2 = faceRoar = chaseRoar = false; d.lookWeight = 0; }
                     else d.MoveToward(home, 4 * sc, dt, 1.5f, 2);
                 }
             }
@@ -354,6 +369,7 @@ namespace DinoRush
             var prey = new System.Collections.Generic.List<DinoActor>();
             for (int i = 0; i < (lowQuality ? 3 : 4); i++) prey.Add(Add("parasaur", 0.85f + (i % 2) * 0.1f));
             var pred = Add("carno");
+            huntCarno = pred;
             float ang = 0, ht = 0, callT = 3; bool roared = false;
             var offs = new float[prey.Count];
             for (int i = 0; i < offs.Length; i++) offs[i] = 0.22f * i;

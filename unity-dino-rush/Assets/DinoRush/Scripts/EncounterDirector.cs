@@ -76,6 +76,21 @@ namespace DinoRush
         public Vector3 OnGround(Vector3 p) { p.y = Ground(p); return p; }
         public Vector3 Beside(float s, float lat, bool ground = true) { var p = T.Beside(s, lat); if (ground) p.y = Ground(p); return p; }
         public float DsTo(float sAt) => T.DsTo(sAt, ride.S);
+        // PC auto view: watch pick() while the cart is between s0 and s1
+        public void Cue(float s0, float s1, System.Func<Component> pick, float maxAngle = 150f)
+            => HeadLook.Cues.Add(new HeadLook.AutoCue { active = () => DsTo(s0) <= 0 && DsTo(s1) > 0, pick = pick, maxAngle = maxAngle });
+        public DinoActor huntCarno;
+        DinoActor NearestOf(params string[] species)
+        {
+            DinoActor best = null; float bd = 130f;
+            foreach (var a in crowd)
+            {
+                if (!a || !a.gameObject.activeInHierarchy || System.Array.IndexOf(species, a.species) < 0) continue;
+                float dd = Vector3.Distance(a.transform.position, Cam);
+                if (dd < bd) { bd = dd; best = a; }
+            }
+            return best;
+        }
         public float Eta(float sAt) => T.Eta(sAt, ride.S);
         public Vector3 Cam => ride.HeadPos;
         public void Say(string t) => ride.Say(t);
@@ -194,6 +209,7 @@ namespace DinoRush
         {
             float S(string n) => T.SOf(n);
             bool hi = !lowQuality;
+            HeadLook.Cues.Clear();
 
             // grazers around the lake (one brachiosaur drinking) and early herds
             var lake = new Vector3(45, 0, -92);
@@ -235,6 +251,12 @@ namespace DinoRush
             BuildNewcomers();
             // 11) herds with their own habits
             BuildHerds();
+            // auto view: the horned / spiked animals between the T-Rex valley and the lake
+            Cue(S("rexValley") + 22, S("splash") - 2, () =>
+            {
+                if (huntCarno && huntCarno.gameObject.activeInHierarchy && Vector3.Distance(huntCarno.transform.position, Cam) < 120f) return huntCarno;
+                return NearestOf("stego", "trike", "carno", "ankylo");
+            }, 120f);
             // 12) pteranodons
             BuildFlyers();
         }
