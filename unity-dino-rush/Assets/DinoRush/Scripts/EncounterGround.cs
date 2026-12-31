@@ -301,6 +301,7 @@ namespace DinoRush
             for (int i = 0; i < nJ; i++)
             {
                 var j = Add("rex", 0.4f);
+                j.autoViewBonus = 60f;   // auto view shows the playing juveniles, not the mother
                 float a0 = i * Mathf.PI;
                 j.Place(OnGround(playC + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * 4.5f), 0);
                 float jt = 0;

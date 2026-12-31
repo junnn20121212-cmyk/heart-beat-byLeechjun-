@@ -1,6 +1,6 @@
 // Applies head rotation to the camera: Cardboard gyro on the phone (built-in XR input,
 // no extra packages), mouse right-drag in the editor. Double-tap / R recenters.
-// PC auto view (V key): turns the head toward dinosaurs one by one, unseen species first,
+// PC auto view (V key): glances at each kind of animal once, otherwise looks ahead,
 // and saves one screenshot per species to <project>/Screenshots (P key = manual screenshot).
 using System.Collections.Generic;
 using UnityEngine;
@@ -17,7 +17,7 @@ namespace DinoRush
         RideController ride;
         readonly List<Component> targets = new List<Component>();
         readonly HashSet<string> seen = new HashSet<string>(), allSpecies = new HashSet<string>();
-        Component target; float holdT, scanT, manualT, yawVel, pitchVel; int shots; string shotDir;
+        Component target; float shotAt, holdT, scanT, manualT, yawVel, pitchVel; int shots; string shotDir;
         Quaternion offset = Quaternion.identity;
         float yaw, pitch, lastTap;
         bool recenter = true;
@@ -86,24 +86,26 @@ namespace DinoRush
                 foreach (var p in FindObjectsByType<PteroActor>(FindObjectsSortMode.None)) { targets.Add(p); allSpecies.Add("ptero"); }
             }
             var eye = transform.position;
-            // keep the current animal for at least 2.5 s (unseen one: until its picture is taken)
-            bool keep = Alive(target) && Vector3.Distance(eye, AimPoint(target)) < autoRange * 1.1f
-                        && (holdT < 2.5f || (!seen.Contains(SpeciesOf(target)) && holdT < 6f));
-            if (!keep)
+            // each kind of animal is shown once: only species not seen yet are candidates,
+            // otherwise the head simply looks ahead along the ride
+            if (target && (!Alive(target) || Vector3.Distance(eye, AimPoint(target)) > autoRange * 1.1f || holdT > 4.5f ||
+                           (seen.Contains(SpeciesOf(target)) && holdT > shotAt + 1.2f) || Behind(par, eye, target, 135f)))
+                target = null;
+            if (!target)
             {
                 Component best = null; float bestScore = float.MaxValue;
                 foreach (var c in targets)
                 {
-                    if (!Alive(c) || c == target) continue;
+                    if (!Alive(c) || seen.Contains(SpeciesOf(c))) continue;
+                    if (c is PteroActor pa && pa.hideFromAutoView) continue;
                     var to = AimPoint(c) - eye; float dist = to.magnitude;
-                    if (dist > autoRange || dist < 2f) continue;
+                    if (dist > autoRange || dist < 2f || Behind(par, eye, c, 110f)) continue;
                     var lp = par.InverseTransformDirection(to);
                     float ang = Mathf.Abs(Mathf.Atan2(lp.x, lp.z) * Mathf.Rad2Deg);
-                    if (ang > 160f) continue;                       // right behind: we are leaving it anyway
-                    float score = dist + ang * 0.25f + (seen.Contains(SpeciesOf(c)) ? 80f : 0f);
+                    float score = dist + ang * 0.4f - (c is DinoActor dd ? dd.autoViewBonus : 0f);
                     if (score < bestScore) { bestScore = score; best = c; }
                 }
-                if (best != target) { target = best; holdT = 0; }
+                if (best) { target = best; holdT = 0; shotAt = 99f; }
             }
             float tyaw = 0, tpitch = 0;
             if (Alive(target))
@@ -112,11 +114,11 @@ namespace DinoRush
                 var lp = par.InverseTransformDirection(AimPoint(target) - eye);
                 tyaw = Mathf.Atan2(lp.x, lp.z) * Mathf.Rad2Deg;
                 tpitch = Mathf.Clamp(-Mathf.Atan2(lp.y, new Vector2(lp.x, lp.z).magnitude) * Mathf.Rad2Deg, -60, 60);
-                // picture once the head has settled on a species we have not photographed yet
+                // picture once the head has settled on it
                 string sp = SpeciesOf(target);
-                if (!seen.Contains(sp) && holdT > 1.0f && Mathf.Abs(Mathf.DeltaAngle(yaw, tyaw)) < 6f && Mathf.Abs(pitch - tpitch) < 6f)
+                if (!seen.Contains(sp) && holdT > 0.8f && Mathf.Abs(Mathf.DeltaAngle(yaw, tyaw)) < 6f && Mathf.Abs(pitch - tpitch) < 6f)
                 {
-                    seen.Add(sp);
+                    seen.Add(sp); shotAt = holdT;
                     if (autoScreenshot) Shot(sp);
                     var missing = new List<string>(); foreach (var a in allSpecies) if (!seen.Contains(a)) missing.Add(a);
                     Debug.Log($"[DinoRush] 자동 시점: {sp} 봄 → {seen.Count}/{allSpecies.Count}" + (missing.Count > 0 ? "  아직 못 본 공룡: " + string.Join(", ", missing) : "  🎉 전부 봤어요!"));
@@ -124,6 +126,12 @@ namespace DinoRush
             }
             yaw = Mathf.SmoothDampAngle(yaw, tyaw, ref yawVel, 0.45f, 220f, dt);
             pitch = Mathf.SmoothDampAngle(pitch, tpitch, ref pitchVel, 0.45f, 120f, dt);
+        }
+
+        static bool Behind(Transform par, Vector3 eye, Component c, float maxAngle)
+        {
+            var lp = par.InverseTransformDirection(AimPoint(c) - eye);
+            return Mathf.Abs(Mathf.Atan2(lp.x, lp.z) * Mathf.Rad2Deg) > maxAngle;
         }
 
         void Shot(string name)
