@@ -135,7 +135,7 @@ namespace DinoRush.EditorTools
             var extras = mgr.AddComponent<WorldExtras>(); extras.ride = ride; extras.terrain = terrain;
             var title = mgr.AddComponent<TitleScreen>(); title.ride = ride; title.director = dir;
             // Cardboard helper lives in its own folder and needs the Cardboard package
-            var cbType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("DinoRush.CardboardStartup")).FirstOrDefault(t => t != null);
+            var cbType = TypeCache.GetTypesDerivedFrom<MonoBehaviour>().FirstOrDefault(t => t.FullName == "DinoRush.CardboardStartup");
             if (cbType != null) mgr.AddComponent(cbType);
             else Debug.Log("DinoRush: PC mode (no Cardboard helper). For a phone build, install the Cardboard plugin and switch to Android first.");
 
