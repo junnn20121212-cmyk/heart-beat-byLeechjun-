@@ -22,6 +22,8 @@ namespace DinoRush
         public float neckLift = 0;
         [Tooltip("Walk-only models: stand in the model's own rest pose when not moving. Untick if that pose looks wrong (then the walk cycle just plays very slowly)")]
         public bool restPoseWhenStanding = true;
+        [Tooltip("Turn the head toward the rider. Untick if the neck looks bent or broken on this model")]
+        public bool lookAtRider = true;
         public SpeciesSlot() { }
         public SpeciesSlot(string n, float l, float h, Color c, float rp = 1, float rs = 1, bool sw = false) { name = n; length = l; height = h; placeholderColor = c; roarPitch = rp; roarSize = rs; swim = sw; }
     }
@@ -84,7 +86,7 @@ namespace DinoRush
             var sl = Slot(sp);
             var a = DinoActor.Spawn(sp, sl.prefab, sl.length, sl.height, sl.placeholderColor, scale, terrain, transform, sl.yawOffset, sl.swim);
             a.roarPitch = sl.roarPitch; a.roarSize = sl.roarSize;
-            a.neckLift = sl.neckLift; a.restPoseWhenStanding = sl.restPoseWhenStanding;
+            a.neckLift = sl.neckLift; a.restPoseWhenStanding = sl.restPoseWhenStanding; a.lookAtRider = sl.lookAtRider;
             return a;
         }
 

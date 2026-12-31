@@ -28,6 +28,7 @@ namespace DinoRush
         public float length;         // nose-to-tail in metres after scaling (for spacing)
         public float neckLift;       // degrees, raises the neck (per species, from the director)
         public bool restPoseWhenStanding = true;
+        public bool lookAtRider = true;  // per species: off = never turn the head by code
 
         Animator anim;
         Transform jawBone, neckBone;
@@ -297,7 +298,7 @@ namespace DinoRush
                 neckBone.rotation = Quaternion.AngleAxis(-neckLift, r) * neckBone.rotation;
                 if (headBone && headBone != neckBone) headBone.rotation = Quaternion.AngleAxis(neckLift * 0.6f, r) * headBone.rotation;
             }
-            if (headBone && lookTarget.HasValue && lookWeight > 0.01f)
+            if (lookAtRider && headBone && lookTarget.HasValue && lookWeight > 0.01f)
             {
                 Vector3 to = lookTarget.Value - headBone.position;
                 // tall animals looking at a low rider: keep the gaze nearly level, never a deep bow
