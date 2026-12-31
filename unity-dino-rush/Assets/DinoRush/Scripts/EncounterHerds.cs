@@ -77,7 +77,7 @@ namespace DinoRush
             var dir = B - A; dir.y = 0; dir.Normalize();
             float hA = Mathf.Atan2(dir.x, dir.z), hB = Mathf.Atan2(-dir.x, -dir.z);
             a.Place(A, hA); b.Place(B, hB);
-            float t = Random.value * 3; bool hit = false;
+            float t = Random.value * 3; bool hit = false, charged = false;
             void Step(DinoActor d, float sign, float dt)
             {
                 float cyc = t % 6, off;
@@ -97,6 +97,9 @@ namespace DinoRush
                 t += dt;
                 Step(a, -1, dt); Step(b, 1, dt);
                 float cyc = t % 6;
+                // play the model's head-butt (Attack) clip as they charge
+                if (cyc > 3.0f && !charged) { charged = true; a.Trigger("Attack"); b.Trigger("Attack"); }
+                if (cyc < 1) charged = false;
                 if (cyc > 3.68f && !hit)
                 {
                     hit = true;
@@ -118,7 +121,7 @@ namespace DinoRush
                 {
                     d.speed = 0; d.lookTarget = E.Cam; d.lookWeight = ds < 40 && ds > -5 ? 1 : 0;
                     d.heading = Mathf.Atan2(E.Cam.x - d.pos.x, E.Cam.z - d.pos.z);
-                    if (ds < 11 && ds > 0) { state = "charge"; t = 0; if (E.audioDir) E.audioDir.Bellow(d.HeadPos, 1.8f); }
+                    if (ds < 11 && ds > 0) { state = "charge"; t = 0; d.Trigger("Attack"); if (E.audioDir) E.audioDir.Bellow(d.HeadPos, 1.8f); }
                 }
                 else if (state == "charge")
                 {
