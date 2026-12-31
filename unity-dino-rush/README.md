@@ -83,6 +83,20 @@
 
 ---
 
+## 메타 퀘스트 (Quest 2/3) 로 타기: PC VR (Link)
+
+PC(그래픽카드)가 그리고 헤드셋은 화면만 보여줘서, PC 화질 그대로 VR로 탈 수 있어요.
+
+1. PC에 **Meta Quest Link** 앱 설치 → 헤드셋을 USB-C 케이블(또는 Air Link)로 연결 → 헤드셋에서 **Link** 켜기
+2. Link 앱 **설정 → 일반 → OpenXR 런타임 → Meta Quest Link를 활성으로 설정**
+3. 유니티 **Edit → Project Settings → XR Plug-in Management** → **🖥️ PC 탭** → **OpenXR** 체크
+4. 노란 경고가 뜨면 **Project Validation → Fix All**
+5. 헤드셋을 쓴 채로 **▶ Play** → 헤드셋에 보여요. (빌드한 .exe 도 VR로 실행돼요)
+- 컨트롤러: **트리거 / A / X** = 시작, **B / Y / 스틱 누르기** = 정면 재설정
+- VR에서는 PC 자동 시점이 저절로 꺼지고 고개로 둘러봐요
+
+---
+
 ## 공룡 모델 넣기 (무료)
 
 > **쉬운 방법:** FBX를 Assets에 넣고 메뉴 **DinoRush → 3. 공룡 모델 연결** 을 누르세요.

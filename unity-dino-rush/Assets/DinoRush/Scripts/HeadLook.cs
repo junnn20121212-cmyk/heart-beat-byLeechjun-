@@ -21,7 +21,27 @@ namespace DinoRush
         Quaternion offset = Quaternion.identity;
         float yaw, pitch, lastTap;
         bool recenter = true;
-        readonly List<InputDevice> devices = new List<InputDevice>();
+        readonly List<InputDevice> devices = new List<InputDevice>(), hands = new List<InputDevice>();
+        // VR headsets (Meta Quest via Link etc.): trigger / A / X = "click", stick press / B / Y = recenter
+        public static bool ControllerClick { get; private set; }
+        bool wasClick, wasRecenter;
+
+        void ReadControllers()
+        {
+            bool click = false, rec = false;
+            InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.Controller, hands);
+            foreach (var h in hands)
+            {
+                if (!h.isValid) continue;
+                if (h.TryGetFeatureValue(CommonUsages.triggerButton, out bool b) && b) click = true;
+                if (h.TryGetFeatureValue(CommonUsages.primaryButton, out b) && b) click = true;
+                if (h.TryGetFeatureValue(CommonUsages.secondaryButton, out b) && b) rec = true;
+                if (h.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out b) && b) rec = true;
+            }
+            ControllerClick = click && !wasClick;
+            if (rec && !wasRecenter) Recenter();
+            wasClick = click; wasRecenter = rec;
+        }
 
         void OnEnable() { Application.onBeforeRender += Apply; }
         void OnDisable() { Application.onBeforeRender -= Apply; }
@@ -39,6 +59,7 @@ namespace DinoRush
 
         void Update()
         {
+            ReadControllers();
             try
             {
                 // legacy Input Manager (set Active Input Handling to "Both" - README step 2)

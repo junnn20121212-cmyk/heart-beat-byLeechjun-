@@ -60,6 +60,7 @@ namespace DinoRush
 
         bool Pressed()
         {
+            if (HeadLook.ControllerClick) return true;
             try { return Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began); }
             catch (System.InvalidOperationException) { return t > 6; } // new Input System only: start after a few seconds
         }
