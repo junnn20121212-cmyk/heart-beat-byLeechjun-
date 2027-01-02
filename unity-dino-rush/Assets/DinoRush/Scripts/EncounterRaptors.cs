@@ -1,7 +1,6 @@
 // The raptor run: unseen calls while circling the helix, a pack that runs beside the cart
 // and lunges in, one that boards the cart's nose until the airtime hill flings it off,
 // one that leaps over the rider's head, and one that chases on the rails into the cave.
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace DinoRush
@@ -32,31 +31,13 @@ namespace DinoRush
             });
             // mostly behind and beside the cart: they hunt you down from the back
             var cfg = new[] { (-3f, 3.2f), (-1.5f, -3.4f), (-8f, -4.2f), (-5f, 4.0f), (-12f, 2.8f) };
-            var chasers = new List<Chaser>();
-            for (int i = 0; i < (lowQuality ? 3 : 5); i++) { var c = new Chaser(this, Add("raptor"), s0, s1, cfg[i].Item1, cfg[i].Item2, i); chasers.Add(c); actors.Add(c); }
-            var boarder = new Boarder(this, Add("raptor"), S("raptorBoard") - 12, S("hop2"));
-            var leaper = new OverLeaper(this, Add("raptor", 1.05f), S("raptor1") + 44);
-            actors.Add(boarder); actors.Add(leaper);
-            // PC auto view: the one jumping on the cart, the one leaping overhead, otherwise look back at the pack
-            Cue(S("raptorBoard") - 14, S("hop2"), () => boarder.D, 170f);
-            Cue(S("raptor1") + 8, S("raptor1") + 46, () => leaper.D, 120f);
-            Cue(s0 + 2, s1 + 25, () =>
-            {
-                Chaser pick = null;
-                foreach (var c in chasers) if (c.Hunting && c.Lunging) { pick = c; break; }
-                if (pick == null)
-                {
-                    var live = chasers.FindAll(c => c.Hunting);
-                    if (live.Count > 0) pick = live[(int)(Time.time / 2.4f) % live.Count];
-                }
-                return pick?.D;
-            }, 178f);
+            for (int i = 0; i < (lowQuality ? 3 : 5); i++) actors.Add(new Chaser(this, Add("raptor"), s0, s1, cfg[i].Item1, cfg[i].Item2, i));
+            actors.Add(new Boarder(this, Add("raptor"), S("raptorBoard") - 12, S("hop2")));
+            actors.Add(new OverLeaper(this, Add("raptor", 1.05f), S("raptor1") + 44));
         }
 
         class Chaser : Base
         {
-            public bool Hunting => state == "run" || state == "tail";
-            public bool Lunging => lunge > 0;
             readonly float s0, s1, off, lat; readonly int i; Vector3 hide; string state = "hide"; float screechT, wob, lungeT, lunge;
             public Chaser(EncounterDirector e, DinoActor a, float s0, float s1, float off, float lat, int i) : base(e, a)
             {

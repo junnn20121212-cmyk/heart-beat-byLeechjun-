@@ -25,7 +25,6 @@ namespace DinoRush
         public float extraYaw;       // head shake / dazed wobble
         public float crouch;         // 0..1 lowers the body (resting)
         public bool frozen;          // carcasses: keep the pose given by the director
-        public float autoViewBonus;  // PC auto view: higher = picked first among animals of its kind
         public float length;         // nose-to-tail in metres after scaling (for spacing)
         public float neckLift;       // degrees, raises the neck (per species, from the director)
         public bool restPoseWhenStanding = true;

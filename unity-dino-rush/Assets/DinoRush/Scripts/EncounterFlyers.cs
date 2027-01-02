@@ -7,7 +7,6 @@ namespace DinoRush
 {
     public class PteroActor : MonoBehaviour
     {
-        public bool hideFromAutoView;   // PC auto view leaves this one as a surprise
         Transform wingL, wingR;
         float t;
         // downloaded models: their own wing bones, flapped by code unless the model's animation already does it
@@ -147,7 +146,6 @@ namespace DinoRush
             // swoops over the rider while climbing lift 1
             {
                 var p = PteroActor.Spawn(pteroPrefab, transform, 1.3f);
-                p.hideFromAutoView = true;   // it flies straight at your face: no need to stare at it all the way up
                 p.gameObject.SetActive(false);
                 float sAt = T.SOf("liftStart") + 70, st = -1; bool hit = false;
                 updaters.Add(dt =>

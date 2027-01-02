@@ -47,7 +47,6 @@ namespace DinoRush
                 var aim = e.Beside(sAt - 7, 0);
                 homeHeading = Mathf.Atan2(aim.x - home.x, aim.z - home.z);
                 d.Place(home, homeHeading);
-                e.Cue(sAt - 75, sAt + 3, () => d, 160f);   // PC auto view: look it in the eye
             }
             public override void Tick(float dt)
             {
@@ -316,7 +315,6 @@ namespace DinoRush
             for (int i = 0; i < nJ; i++)
             {
                 var j = Add("rex", 0.4f);
-                j.autoViewBonus = 60f;   // auto view shows the playing juveniles, not the mother
                 float a0 = i * Mathf.PI;
                 j.Place(OnGround(playC + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * 4.5f), 0);
                 float jt = 0;
@@ -369,7 +367,6 @@ namespace DinoRush
             var prey = new System.Collections.Generic.List<DinoActor>();
             for (int i = 0; i < (lowQuality ? 3 : 4); i++) prey.Add(Add("parasaur", 0.85f + (i % 2) * 0.1f));
             var pred = Add("carno");
-            huntCarno = pred;
             float ang = 0, ht = 0, callT = 3; bool roared = false;
             var offs = new float[prey.Count];
             for (int i = 0; i < offs.Length; i++) offs[i] = 0.22f * i;

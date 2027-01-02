@@ -20,7 +20,6 @@ namespace DinoRush
                 float side = Vector3.Dot(inner, sm.r) >= 0 ? 1f : -1f;
                 d.Place(Beside(sAt, side * 11f), 0);
                 actors.Add(new Spitter(this, d, S("helix0") - 20, S("helixOut") + 10));
-                Cue(S("helix0") - 10, S("helixOut") + 6, () => Vector3.Distance(d.transform.position, Cam) < 75f ? d : null, 150f);
             }
             // Pachycephalosaurus pair butting heads + one that rams the cart on the brake run
             {
